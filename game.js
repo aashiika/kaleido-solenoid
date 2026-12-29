@@ -10,6 +10,7 @@ const btnPhase2 = document.getElementById('btnPhase2');
 const btnPhase3 = document.getElementById('btnPhase3');
 const btnPhase4 = document.getElementById('btnPhase4');
 const btnPhase5 = document.getElementById('btnPhase5');
+const btnPhase6 = document.getElementById('btnPhase6');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -83,6 +84,16 @@ const pinLock = {
   ]
 };
 
+// Phase 6: Practice activating a single spring-loaded pin-lock
+const practicePin = {
+  angle: -Math.PI / 4,
+  pos: 75,
+  target: 155,
+  activations: 0,
+  goal: 3,
+  flash: 0
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -90,6 +101,7 @@ function setPhase(phase) {
   btnPhase3.classList.toggle('active', phase === 3);
   btnPhase4.classList.toggle('active', phase === 4);
   btnPhase5.classList.toggle('active', phase === 5);
+  btnPhase6.classList.toggle('active', phase === 6);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -103,9 +115,12 @@ function setPhase(phase) {
   } else if (phase === 4) {
     phaseBadge.textContent = 'PHASE 4: IDENTIFY THE SYMMETRY AXES';
     objectiveText.textContent = 'Pulse on the true lines of symmetry of the triangular mandala';
-  } else {
+  } else if (phase === 5) {
     phaseBadge.textContent = 'PHASE 5: THE FIRST PIN LOCK';
     objectiveText.textContent = 'Pulse near each radial pin to drive it to the golden shear line';
+  } else {
+    phaseBadge.textContent = 'PHASE 6: PRACTICE SINGLE PIN-LOCK';
+    objectiveText.textContent = 'Pulse near the spring-loaded pin to seat it before it slips back';
   }
 }
 
@@ -142,6 +157,12 @@ btnPhase5.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(5);
+});
+
+btnPhase6.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(6);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -195,6 +216,26 @@ function emitPulse() {
     checkSymmetryAxis(player.x, player.y);
   } else if (currentPhase === 5) {
     nudgePinLock(player.x, player.y);
+  } else if (currentPhase === 6) {
+    nudgePracticePin(player.x, player.y);
+  }
+}
+
+function nudgePracticePin(px, py) {
+  if (practicePin.activations >= practicePin.goal) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  const tipX = cx + Math.cos(practicePin.angle) * practicePin.pos;
+  const tipY = cy + Math.sin(practicePin.angle) * practicePin.pos;
+
+  if (Math.hypot(px - tipX, py - tipY) < 140) {
+    practicePin.pos = Math.min(practicePin.target, practicePin.pos + 28);
+    if (practicePin.pos >= practicePin.target - 3) {
+      practicePin.activations++;
+      practicePin.flash = 1;
+      practicePin.pos = 75;
+      practicePin.angle += Math.PI / 2.3;
+    }
   }
 }
 
@@ -329,6 +370,11 @@ function update() {
     symmetryPuzzle.axes.forEach((axis) => {
       if (axis.wrongFlash > 0) axis.wrongFlash = Math.max(0, axis.wrongFlash - 0.03);
     });
+  } else if (currentPhase === 6) {
+    if (practicePin.activations < practicePin.goal) {
+      practicePin.pos = Math.max(70, practicePin.pos - 0.22);
+    }
+    if (practicePin.flash > 0) practicePin.flash = Math.max(0, practicePin.flash - 0.04);
   }
 }
 
@@ -615,6 +661,75 @@ function drawPinLock() {
   }
 }
 
+function drawPracticePin() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const done = practicePin.activations >= practicePin.goal;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Shear line ring
+  ctx.beginPath();
+  ctx.arc(0, 0, practicePin.target, 0, Math.PI * 2);
+  ctx.strokeStyle = done
+    ? 'rgba(6, 214, 160, 0.7)'
+    : `rgba(253, 224, 71, ${0.4 + practicePin.flash * 0.5})`;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Single spring-loaded pin
+  ctx.save();
+  ctx.rotate(practicePin.angle);
+
+  ctx.beginPath();
+  ctx.moveTo(45, 0);
+  ctx.lineTo(185, 0);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.lineWidth = 16;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(practicePin.target, 0, 10, 0, Math.PI * 2);
+  ctx.strokeStyle = done ? '#06d6a0' : '#fde047';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(45, 0);
+  ctx.lineTo(done ? practicePin.target : practicePin.pos, 0);
+  ctx.strokeStyle = done ? '#06d6a0' : '#4cc9f0';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(done ? practicePin.target : practicePin.pos, 0, 8, 0, Math.PI * 2);
+  ctx.fillStyle = done ? '#06d6a0' : '#ffffff';
+  ctx.fill();
+
+  ctx.restore();
+
+  // Center core
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fillStyle = done ? '#06d6a0' : `rgba(76, 201, 240, ${0.2 + practicePin.flash * 0.5})`;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (done) {
+    objectiveText.textContent = 'Single Pin-Lock Mastered! 3 / 3 activations completed.';
+  } else {
+    objectiveText.textContent = `Practice Activations: ${practicePin.activations} / ${practicePin.goal} (Pulse near the pin before it slips back)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -669,6 +784,8 @@ function draw() {
     drawSymmetryAxes();
   } else if (currentPhase === 5) {
     drawPinLock();
+  } else if (currentPhase === 6) {
+    drawPracticePin();
   }
 
   pulses.forEach((p) => {
