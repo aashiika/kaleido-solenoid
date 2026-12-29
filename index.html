@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kaleido-Solenoid</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div id="phaseBadge">PHASE 1: INTRODUCTION &amp; CONTROLS</div>
+    <div id="objectiveText">Move with WASD / Arrows · Aim with Mouse · Pulse with Space</div>
+  </div>
+
+  <div id="phaseControls">
+    <button id="btnPhase1" class="active">Phase 1: Intro</button>
+    <button id="btnPhase2">Phase 2: Rose Window</button>
+  </div>
+
+  <div id="introOverlay">
+    <div class="card">
+      <h1>KALEIDO-SOLENOID</h1>
+      <p>Channel light through the cathedral's sacred geometry.</p>
+      <div class="controls-grid">
+        <div><span>WASD / Arrows</span> Move Orb</div>
+        <div><span>Mouse</span> Aim Light Beam</div>
+        <div><span>Space / Click</span> Emit Pulse</div>
+      </div>
+      <button id="startBtn">Enter Phase 1</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
