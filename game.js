@@ -9,6 +9,7 @@ const btnPhase1 = document.getElementById('btnPhase1');
 const btnPhase2 = document.getElementById('btnPhase2');
 const btnPhase3 = document.getElementById('btnPhase3');
 const btnPhase4 = document.getElementById('btnPhase4');
+const btnPhase5 = document.getElementById('btnPhase5');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -71,12 +72,24 @@ const symmetryPuzzle = {
   ]
 };
 
+// Phase 5: First Pin Lock state
+const pinLock = {
+  shearRadius: 150,
+  pins: [
+    { angle: -Math.PI / 2, pos: 85, target: 150, locked: false },
+    { angle: 0, pos: 105, target: 150, locked: false },
+    { angle: Math.PI / 2, pos: 70, target: 150, locked: false },
+    { angle: Math.PI, pos: 115, target: 150, locked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
   btnPhase2.classList.toggle('active', phase === 2);
   btnPhase3.classList.toggle('active', phase === 3);
   btnPhase4.classList.toggle('active', phase === 4);
+  btnPhase5.classList.toggle('active', phase === 5);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -87,9 +100,12 @@ function setPhase(phase) {
   } else if (phase === 3) {
     phaseBadge.textContent = 'PHASE 3: SYMMETRY-SHARD SOLENOID';
     objectiveText.textContent = 'Pulse near any Symmetry Shard to mirror-charge its opposite pair';
-  } else {
+  } else if (phase === 4) {
     phaseBadge.textContent = 'PHASE 4: IDENTIFY THE SYMMETRY AXES';
     objectiveText.textContent = 'Pulse on the true lines of symmetry of the triangular mandala';
+  } else {
+    phaseBadge.textContent = 'PHASE 5: THE FIRST PIN LOCK';
+    objectiveText.textContent = 'Pulse near each radial pin to drive it to the golden shear line';
   }
 }
 
@@ -120,6 +136,12 @@ btnPhase4.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(4);
+});
+
+btnPhase5.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(5);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -171,7 +193,27 @@ function emitPulse() {
     chargeSymmetryShards(player.x, player.y, 160);
   } else if (currentPhase === 4) {
     checkSymmetryAxis(player.x, player.y);
+  } else if (currentPhase === 5) {
+    nudgePinLock(player.x, player.y);
   }
+}
+
+function nudgePinLock(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  pinLock.pins.forEach((pin) => {
+    if (pin.locked) return;
+    const tipX = cx + Math.cos(pin.angle) * pin.pos;
+    const tipY = cy + Math.sin(pin.angle) * pin.pos;
+    if (Math.hypot(px - tipX, py - tipY) < 130) {
+      pin.pos = Math.min(pin.target, pin.pos + 22);
+      if (Math.abs(pin.pos - pin.target) <= 4) {
+        pin.pos = pin.target;
+        pin.locked = true;
+      }
+    }
+  });
 }
 
 function checkSymmetryAxis(px, py) {
@@ -493,6 +535,86 @@ function drawSymmetryAxes() {
   }
 }
 
+function drawPinLock() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer lock housing & golden shear line
+  ctx.beginPath();
+  ctx.arc(0, 0, pinLock.shearRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 195, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(158, 192, 255, 0.2)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  let lockedCount = 0;
+
+  pinLock.pins.forEach((pin) => {
+    if (pin.locked) lockedCount++;
+
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    // Pin channel
+    ctx.beginPath();
+    ctx.moveTo(40, 0);
+    ctx.lineTo(185, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    // Target notch on shear line
+    ctx.beginPath();
+    ctx.arc(pin.target, 0, 9, 0, Math.PI * 2);
+    ctx.strokeStyle = pin.locked ? '#06d6a0' : 'rgba(253, 224, 71, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Movable pin tumbler
+    ctx.beginPath();
+    ctx.moveTo(45, 0);
+    ctx.lineTo(pin.pos, 0);
+    ctx.strokeStyle = pin.locked ? '#06d6a0' : '#9ec0ff';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pin.pos, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = pin.locked ? '#06d6a0' : '#e0ecff';
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Central keyhole
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fillStyle = lockedCount === pinLock.pins.length ? '#06d6a0' : 'rgba(158, 192, 255, 0.15)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (lockedCount === pinLock.pins.length) {
+    objectiveText.textContent = 'First Pin Lock Opened! All 4 tumblers aligned on the shear line.';
+  } else {
+    objectiveText.textContent = `Pin Lock Tumblers: ${lockedCount} / ${pinLock.pins.length} aligned (Pulse near a pin to drive it outward)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -545,6 +667,8 @@ function draw() {
     drawSolenoid();
   } else if (currentPhase === 4) {
     drawSymmetryAxes();
+  } else if (currentPhase === 5) {
+    drawPinLock();
   }
 
   pulses.forEach((p) => {
