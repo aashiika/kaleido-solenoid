@@ -23,6 +23,7 @@ const btnPhase15 = document.getElementById('btnPhase15');
 const btnPhase16 = document.getElementById('btnPhase16');
 const btnPhase17 = document.getElementById('btnPhase17');
 const btnPhase18 = document.getElementById('btnPhase18');
+const btnPhase19 = document.getElementById('btnPhase19');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -232,6 +233,16 @@ const reversePulse = {
   ]
 };
 
+// Phase 19: Puzzles with changing symmetry axes
+const shiftingAxes = {
+  timer: 0,
+  axisAngle: 0,
+  solved: 0,
+  goal: 3,
+  sourceAngle: -Math.PI / 4,
+  dist: 130
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -252,6 +263,7 @@ function setPhase(phase) {
   btnPhase16.classList.toggle('active', phase === 16);
   btnPhase17.classList.toggle('active', phase === 17);
   btnPhase18.classList.toggle('active', phase === 18);
+  btnPhase19.classList.toggle('active', phase === 19);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -304,9 +316,12 @@ function setPhase(phase) {
   } else if (phase === 17) {
     phaseBadge.textContent = 'PHASE 17: EBB & FLOOD INTERVALS';
     objectiveText.textContent = 'Pulse each gate during its matching tide interval (FLOOD, SLACK, or EBB)';
-  } else {
+  } else if (phase === 18) {
     phaseBadge.textContent = 'PHASE 18: REVERSE PULSE DIRECTION';
     objectiveText.textContent = 'Press R to reverse pulse direction (OUTWARD / INWARD) and activate both targets';
+  } else {
+    phaseBadge.textContent = 'PHASE 19: CHANGING SYMMETRY AXES';
+    objectiveText.textContent = 'Pulse on the mirrored node across the shifting symmetry axis';
   }
 }
 
@@ -423,6 +438,12 @@ btnPhase18.addEventListener('click', () => {
   setPhase(18);
 });
 
+btnPhase19.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(19);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -502,6 +523,22 @@ function emitPulse() {
     activateEbbFloodGate(player.x, player.y);
   } else if (currentPhase === 18) {
     activateReverseTarget(player.x, player.y);
+  } else if (currentPhase === 19) {
+    checkShiftingAxisMirror(player.x, player.y);
+  }
+}
+
+function checkShiftingAxisMirror(px, py) {
+  if (shiftingAxes.solved >= shiftingAxes.goal) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  const mirrorAngle = 2 * shiftingAxes.axisAngle - shiftingAxes.sourceAngle;
+  const mx = cx + Math.cos(mirrorAngle) * shiftingAxes.dist;
+  const my = cy + Math.sin(mirrorAngle) * shiftingAxes.dist;
+
+  if (Math.hypot(px - mx, py - my) < 110) {
+    shiftingAxes.solved++;
+    shiftingAxes.sourceAngle += Math.PI / 3;
   }
 }
 
@@ -887,6 +924,11 @@ function update() {
     ebbFlood.gates.forEach((g) => {
       if (g.missFlash > 0) g.missFlash = Math.max(0, g.missFlash - 0.05);
     });
+  } else if (currentPhase === 19) {
+    shiftingAxes.timer++;
+    if (shiftingAxes.timer % 180 === 0) {
+      shiftingAxes.axisAngle += Math.PI / 4;
+    }
   }
 }
 
@@ -1936,6 +1978,58 @@ function drawReversePulse() {
   }
 }
 
+function drawShiftingAxes() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const done = shiftingAxes.solved >= shiftingAxes.goal;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Active shifting symmetry axis
+  const ax = Math.cos(shiftingAxes.axisAngle) * 220;
+  const ay = Math.sin(shiftingAxes.axisAngle) * 220;
+  ctx.beginPath();
+  ctx.moveTo(-ax, -ay);
+  ctx.lineTo(ax, ay);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Source node
+  const sx = Math.cos(shiftingAxes.sourceAngle) * shiftingAxes.dist;
+  const sy = Math.sin(shiftingAxes.sourceAngle) * shiftingAxes.dist;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+  ctx.fillStyle = '#4cc9f0';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Mirrored target position
+  const mirrorAngle = 2 * shiftingAxes.axisAngle - shiftingAxes.sourceAngle;
+  const mx = Math.cos(mirrorAngle) * shiftingAxes.dist;
+  const my = Math.sin(mirrorAngle) * shiftingAxes.dist;
+  ctx.beginPath();
+  ctx.arc(mx, my, 15, 0, Math.PI * 2);
+  ctx.fillStyle = done ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+  ctx.fill();
+  ctx.strokeStyle = done ? '#ffffff' : '#fde047';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (done) {
+    objectiveText.textContent = 'Changing Symmetry Axes Mastered! 3 / 3 dynamic reflections solved.';
+  } else {
+    objectiveText.textContent = `Reflections Solved: ${shiftingAxes.solved} / ${shiftingAxes.goal} (Pulse on the yellow mirrored ring)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -2016,6 +2110,8 @@ function draw() {
     drawEbbFlood();
   } else if (currentPhase === 18) {
     drawReversePulse();
+  } else if (currentPhase === 19) {
+    drawShiftingAxes();
   }
 
   pulses.forEach((p) => {
