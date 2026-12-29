@@ -21,6 +21,7 @@ const btnPhase13 = document.getElementById('btnPhase13');
 const btnPhase14 = document.getElementById('btnPhase14');
 const btnPhase15 = document.getElementById('btnPhase15');
 const btnPhase16 = document.getElementById('btnPhase16');
+const btnPhase17 = document.getElementById('btnPhase17');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -210,6 +211,17 @@ const tideCurrent = {
   ]
 };
 
+// Phase 17: Ebb and Flood intervals state
+const ebbFlood = {
+  timer: 0,
+  state: 'FLOOD', // FLOOD -> SLACK -> EBB -> SLACK
+  gates: [
+    { dx: -150, dy: 0, req: 'FLOOD', lit: false, missFlash: 0 },
+    { dx: 0, dy: -100, req: 'SLACK', lit: false, missFlash: 0 },
+    { dx: 150, dy: 0, req: 'EBB', lit: false, missFlash: 0 }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -228,6 +240,7 @@ function setPhase(phase) {
   btnPhase14.classList.toggle('active', phase === 14);
   btnPhase15.classList.toggle('active', phase === 15);
   btnPhase16.classList.toggle('active', phase === 16);
+  btnPhase17.classList.toggle('active', phase === 17);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -274,9 +287,12 @@ function setPhase(phase) {
   } else if (phase === 15) {
     phaseBadge.textContent = 'PHASE 15: SIMULTANEOUS ACTIVATION';
     objectiveText.textContent = 'Position between both targets and pulse once to activate them simultaneously';
-  } else {
+  } else if (phase === 16) {
     phaseBadge.textContent = 'PHASE 16: TIDE-CURRENT MECHANICS';
     objectiveText.textContent = 'Navigate the oscillating tide current and pulse near all 3 buoys';
+  } else {
+    phaseBadge.textContent = 'PHASE 17: EBB & FLOOD INTERVALS';
+    objectiveText.textContent = 'Pulse each gate during its matching tide interval (FLOOD, SLACK, or EBB)';
   }
 }
 
@@ -381,6 +397,12 @@ btnPhase16.addEventListener('click', () => {
   setPhase(16);
 });
 
+btnPhase17.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(17);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -454,7 +476,24 @@ function emitPulse() {
     checkSimultaneous(player.x, player.y);
   } else if (currentPhase === 16) {
     anchorTideBuoy(player.x, player.y);
+  } else if (currentPhase === 17) {
+    activateEbbFloodGate(player.x, player.y);
   }
+}
+
+function activateEbbFloodGate(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  ebbFlood.gates.forEach((g) => {
+    if (g.lit) return;
+    if (Math.hypot(px - (cx + g.dx), py - (cy + g.dy)) < 120) {
+      if (g.req === ebbFlood.state) {
+        g.lit = true;
+      } else {
+        g.missFlash = 1;
+      }
+    }
+  });
 }
 
 function anchorTideBuoy(px, py) {
@@ -798,6 +837,22 @@ function update() {
     tideCurrent.time += 0.02;
     tideCurrent.forceX = Math.sin(tideCurrent.time) * 0.28;
     player.vx += tideCurrent.forceX;
+  } else if (currentPhase === 17) {
+    ebbFlood.timer = (ebbFlood.timer + 1) % 360;
+    if (ebbFlood.timer < 120) {
+      ebbFlood.state = 'FLOOD';
+      player.vx += 0.24;
+    } else if (ebbFlood.timer < 180) {
+      ebbFlood.state = 'SLACK';
+    } else if (ebbFlood.timer < 300) {
+      ebbFlood.state = 'EBB';
+      player.vx -= 0.24;
+    } else {
+      ebbFlood.state = 'SLACK';
+    }
+    ebbFlood.gates.forEach((g) => {
+      if (g.missFlash > 0) g.missFlash = Math.max(0, g.missFlash - 0.05);
+    });
   }
 }
 
@@ -1752,6 +1807,56 @@ function drawTideCurrent() {
   }
 }
 
+function drawEbbFlood() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Tide state banner
+  ctx.fillStyle =
+    ebbFlood.state === 'FLOOD'
+      ? '#4cc9f0'
+      : ebbFlood.state === 'EBB'
+        ? '#c084fc'
+        : '#fde047';
+  ctx.font = 'bold 16px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`TIDE: ${ebbFlood.state}`, 0, 120);
+
+  let litCount = 0;
+
+  ebbFlood.gates.forEach((g) => {
+    if (g.lit) litCount++;
+    ctx.beginPath();
+    ctx.arc(g.dx, g.dy, 22, 0, Math.PI * 2);
+    ctx.fillStyle = g.lit
+      ? '#06d6a0'
+      : g.missFlash > 0
+        ? '#ff4d6d'
+        : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = g.lit ? '#ffffff' : 'rgba(158, 192, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(g.req, g.dx, g.dy);
+  });
+
+  ctx.restore();
+
+  if (litCount === ebbFlood.gates.length) {
+    objectiveText.textContent = 'Ebb & Flood Intervals Mastered! All 3 tide gates activated.';
+  } else {
+    objectiveText.textContent = `Tide: ${ebbFlood.state} · Gates: ${litCount} / ${ebbFlood.gates.length} (Pulse each gate during its matching interval)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1828,6 +1933,8 @@ function draw() {
     drawSimultaneous();
   } else if (currentPhase === 16) {
     drawTideCurrent();
+  } else if (currentPhase === 17) {
+    drawEbbFlood();
   }
 
   pulses.forEach((p) => {
