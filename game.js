@@ -15,6 +15,7 @@ const btnPhase7 = document.getElementById('btnPhase7');
 const btnPhase8 = document.getElementById('btnPhase8');
 const btnPhase9 = document.getElementById('btnPhase9');
 const btnPhase10 = document.getElementById('btnPhase10');
+const btnPhase11 = document.getElementById('btnPhase11');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -139,6 +140,20 @@ const finalSymmetry = {
   ]
 };
 
+// Phase 11: Multiple pin-locks with rhythmic timing
+const timedPins = {
+  beatRadius: 210,
+  timingTarget: 72,
+  shearRadius: 160,
+  missFlash: 0,
+  pins: [
+    { angle: -Math.PI * 0.75, locked: false },
+    { angle: -Math.PI * 0.25, locked: false },
+    { angle: Math.PI * 0.25, locked: false },
+    { angle: Math.PI * 0.75, locked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -151,6 +166,7 @@ function setPhase(phase) {
   btnPhase8.classList.toggle('active', phase === 8);
   btnPhase9.classList.toggle('active', phase === 9);
   btnPhase10.classList.toggle('active', phase === 10);
+  btnPhase11.classList.toggle('active', phase === 11);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -179,9 +195,12 @@ function setPhase(phase) {
   } else if (phase === 9) {
     phaseBadge.textContent = 'PHASE 9: PULSE-DRIVEN SPACE';
     objectiveText.textContent = 'Pulse to warp space and pull/push the 3 spatial nodes onto the golden orbit';
-  } else {
+  } else if (phase === 10) {
     phaseBadge.textContent = 'PHASE 10: SYMMETRY PUZZLE';
     objectiveText.textContent = 'Mirror the left constellation by pulsing on the matching right-side nodes';
+  } else {
+    phaseBadge.textContent = 'PHASE 11: TIMED MULTI-PIN LOCK';
+    objectiveText.textContent = 'Pulse near each pin ONLY when the blue beat ring hits the gold timing ring';
   }
 }
 
@@ -250,6 +269,12 @@ btnPhase10.addEventListener('click', () => {
   setPhase(10);
 });
 
+btnPhase11.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(11);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -311,7 +336,29 @@ function emitPulse() {
     warpPulseSpace(player.x, player.y);
   } else if (currentPhase === 10) {
     lightMirrorNodes(player.x, player.y);
+  } else if (currentPhase === 11) {
+    activateTimedPin(player.x, player.y);
   }
+}
+
+function activateTimedPin(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const onBeat = Math.abs(timedPins.beatRadius - timedPins.timingTarget) <= 24;
+
+  if (!onBeat) {
+    timedPins.missFlash = 1;
+    return;
+  }
+
+  timedPins.pins.forEach((pin) => {
+    if (pin.locked) return;
+    const tipX = cx + Math.cos(pin.angle) * 120;
+    const tipY = cy + Math.sin(pin.angle) * 120;
+    if (Math.hypot(px - tipX, py - tipY) < 140) {
+      pin.locked = true;
+    }
+  });
 }
 
 function lightMirrorNodes(px, py) {
@@ -548,6 +595,10 @@ function update() {
     });
   } else if (currentPhase === 9) {
     if (pulseSpace.warpFlash > 0) pulseSpace.warpFlash = Math.max(0, pulseSpace.warpFlash - 0.04);
+  } else if (currentPhase === 11) {
+    timedPins.beatRadius -= 2.1;
+    if (timedPins.beatRadius < 24) timedPins.beatRadius = 210;
+    if (timedPins.missFlash > 0) timedPins.missFlash = Math.max(0, timedPins.missFlash - 0.05);
   }
 }
 
@@ -1166,6 +1217,67 @@ function drawFinalSymmetry() {
   }
 }
 
+function drawTimedPins() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Golden timing ring
+  ctx.beginPath();
+  ctx.arc(0, 0, timedPins.timingTarget, 0, Math.PI * 2);
+  ctx.strokeStyle = timedPins.missFlash > 0 ? '#ff4d6d' : 'rgba(253, 224, 71, 0.75)';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Contracting beat ring
+  ctx.beginPath();
+  ctx.arc(0, 0, timedPins.beatRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(158, 192, 255, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let lockedCount = 0;
+
+  timedPins.pins.forEach((pin) => {
+    if (pin.locked) lockedCount++;
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    ctx.beginPath();
+    ctx.moveTo(90, 0);
+    ctx.lineTo(180, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    const pos = pin.locked ? timedPins.shearRadius : 110;
+    ctx.beginPath();
+    ctx.moveTo(90, 0);
+    ctx.lineTo(pos, 0);
+    ctx.strokeStyle = pin.locked ? '#06d6a0' : '#9ec0ff';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pos, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = pin.locked ? '#06d6a0' : '#ffffff';
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  if (lockedCount === timedPins.pins.length) {
+    objectiveText.textContent = 'All 4 Timed Pin-Locks Activated! Perfect rhythmic precision.';
+  } else {
+    objectiveText.textContent = `Timed Pins Locked: ${lockedCount} / ${timedPins.pins.length} (Pulse near a pin on-beat)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1230,6 +1342,8 @@ function draw() {
     drawPulseSpace();
   } else if (currentPhase === 10) {
     drawFinalSymmetry();
+  } else if (currentPhase === 11) {
+    drawTimedPins();
   }
 
   pulses.forEach((p) => {
