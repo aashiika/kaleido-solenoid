@@ -27,6 +27,7 @@ const btnPhase19 = document.getElementById('btnPhase19');
 const btnPhase20 = document.getElementById('btnPhase20');
 const btnPhase21 = document.getElementById('btnPhase21');
 const btnPhase22 = document.getElementById('btnPhase22');
+const btnPhase23 = document.getElementById('btnPhase23');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -278,6 +279,17 @@ const complexDual = {
   ]
 };
 
+// Phase 23: Combine symmetry and tide-current mechanics
+const tideSymmetry = {
+  time: 0,
+  forceX: 0,
+  nodes: [
+    { dx: -130, dy: -85, lit: false },
+    { dx: -180, dy: 0, lit: false },
+    { dx: -130, dy: 85, lit: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -302,6 +314,7 @@ function setPhase(phase) {
   btnPhase20.classList.toggle('active', phase === 20);
   btnPhase21.classList.toggle('active', phase === 21);
   btnPhase22.classList.toggle('active', phase === 22);
+  btnPhase23.classList.toggle('active', phase === 23);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -366,9 +379,12 @@ function setPhase(phase) {
   } else if (phase === 21) {
     phaseBadge.textContent = 'PHASE 21: FASTER RHYTHMIC SEQUENCES';
     objectiveText.textContent = 'Land 6 consecutive on-beat pulses at high tempo';
-  } else {
+  } else if (phase === 22) {
     phaseBadge.textContent = 'PHASE 22: COMPLEX DUAL-TARGET PUZZLES';
     objectiveText.textContent = 'Pulse near each dual-target pin to mirror-lock its inner and outer notches';
+  } else {
+    phaseBadge.textContent = 'PHASE 23: TIDE-CURRENT SYMMETRY';
+    objectiveText.textContent = 'Counter the tide current and pulse on the 3 right-side mirror nodes';
   }
 }
 
@@ -509,6 +525,12 @@ btnPhase22.addEventListener('click', () => {
   setPhase(22);
 });
 
+btnPhase23.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(23);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -596,7 +618,19 @@ function emitPulse() {
     checkFastRhythm();
   } else if (currentPhase === 22) {
     activateComplexDual(player.x, player.y);
+  } else if (currentPhase === 23) {
+    lightTideSymmetry(player.x, player.y);
   }
+}
+
+function lightTideSymmetry(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  tideSymmetry.nodes.forEach((n) => {
+    if (Math.hypot(px - (cx - n.dx), py - (cy + n.dy)) < 120) {
+      n.lit = true;
+    }
+  });
 }
 
 function activateComplexDual(px, py) {
@@ -1047,6 +1081,10 @@ function update() {
     fastRhythm.beatRadius -= 3.6;
     if (fastRhythm.beatRadius < 24) fastRhythm.beatRadius = 210;
     if (fastRhythm.feedbackFlash > 0) fastRhythm.feedbackFlash = Math.max(0, fastRhythm.feedbackFlash - 0.05);
+  } else if (currentPhase === 23) {
+    tideSymmetry.time += 0.022;
+    tideSymmetry.forceX = Math.sin(tideSymmetry.time) * 0.28;
+    player.vx += tideSymmetry.forceX;
   }
 }
 
@@ -2311,6 +2349,68 @@ function drawComplexDual() {
   }
 }
 
+function drawTideSymmetry() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Tide-current flow lines
+  const dir = tideSymmetry.forceX >= 0 ? 1 : -1;
+  const shift = ((tideSymmetry.time * 90) % 80) * dir;
+  ctx.strokeStyle = 'rgba(76, 201, 240, 0.2)';
+  ctx.lineWidth = 2;
+  for (let y = -140; y <= 140; y += 45) {
+    for (let x = -240; x <= 240; x += 80) {
+      ctx.beginPath();
+      ctx.moveTo(x + shift, y);
+      ctx.lineTo(x + shift + 26 * dir, y);
+      ctx.stroke();
+    }
+  }
+
+  // Vertical mirror axis
+  ctx.beginPath();
+  ctx.moveTo(0, -160);
+  ctx.lineTo(0, 160);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let litCount = 0;
+
+  tideSymmetry.nodes.forEach((n) => {
+    if (n.lit) litCount++;
+
+    ctx.beginPath();
+    ctx.arc(n.dx, n.dy, 13, 0, Math.PI * 2);
+    ctx.fillStyle = '#4cc9f0';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(-n.dx, n.dy, 13, 0, Math.PI * 2);
+    ctx.fillStyle = n.lit ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = n.lit ? '#ffffff' : '#fde047';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (litCount === tideSymmetry.nodes.length) {
+    objectiveText.textContent = 'Tide-Current Symmetry Complete! All 3 mirror nodes harmonized.';
+  } else {
+    objectiveText.textContent = `Mirror Nodes Lit: ${litCount} / ${tideSymmetry.nodes.length} (Counter the tide and pulse on right-side nodes)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -2399,6 +2499,8 @@ function draw() {
     drawFastRhythm();
   } else if (currentPhase === 22) {
     drawComplexDual();
+  } else if (currentPhase === 23) {
+    drawTideSymmetry();
   }
 
   pulses.forEach((p) => {
