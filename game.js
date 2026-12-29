@@ -7,6 +7,7 @@ const introOverlay = document.getElementById('introOverlay');
 const startBtn = document.getElementById('startBtn');
 const btnPhase1 = document.getElementById('btnPhase1');
 const btnPhase2 = document.getElementById('btnPhase2');
+const btnPhase3 = document.getElementById('btnPhase3');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -47,17 +48,32 @@ const roseWindow = {
   palette: ['#ff4d6d', '#ff9e00', '#ffd166', '#06d6a0', '#4cc9f0', '#9d4edd']
 };
 
+// Phase 3: Symmetry-Shard Solenoid state
+const solenoid = {
+  angle: 0,
+  shards: Array.from({ length: 6 }, (_, i) => ({
+    baseAngle: (Math.PI * 2 * i) / 6,
+    charge: 0,
+    locked: false
+  })),
+  coilPulse: 0
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
   btnPhase2.classList.toggle('active', phase === 2);
+  btnPhase3.classList.toggle('active', phase === 3);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
     objectiveText.textContent = 'Move with WASD / Arrows · Aim with Mouse · Pulse with Space';
-  } else {
+  } else if (phase === 2) {
     phaseBadge.textContent = 'PHASE 2: STAINED-GLASS ROSE WINDOW';
     objectiveText.textContent = 'Pulse near the Rose Window petals to illuminate the sacred glass';
+  } else {
+    phaseBadge.textContent = 'PHASE 3: SYMMETRY-SHARD SOLENOID';
+    objectiveText.textContent = 'Pulse near any Symmetry Shard to mirror-charge its opposite pair';
   }
 }
 
@@ -76,6 +92,12 @@ btnPhase2.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(2);
+});
+
+btnPhase3.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(3);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -123,7 +145,30 @@ function emitPulse() {
 
   if (currentPhase === 2) {
     illuminateRosePetals(player.x, player.y, 170);
+  } else if (currentPhase === 3) {
+    chargeSymmetryShards(player.x, player.y, 160);
   }
+}
+
+function chargeSymmetryShards(px, py, range) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const orbitR = 165;
+
+  solenoid.shards.forEach((shard, idx) => {
+    const a = solenoid.angle + shard.baseAngle;
+    const sx = cx + Math.cos(a) * orbitR;
+    const sy = cy + Math.sin(a) * orbitR;
+    if (Math.hypot(px - sx, py - sy) < range) {
+      shard.locked = true;
+      shard.charge = 1;
+      // Mirror-charge the opposite shard across the solenoid
+      const mirrorIdx = (idx + 3) % solenoid.shards.length;
+      solenoid.shards[mirrorIdx].locked = true;
+      solenoid.shards[mirrorIdx].charge = 1;
+      solenoid.coilPulse = 1;
+    }
+  });
 }
 
 function illuminateRosePetals(px, py, range) {
@@ -191,6 +236,9 @@ function update() {
     roseWindow.rings.forEach((ring) => {
       ring.rotation += ring.speed;
     });
+  } else if (currentPhase === 3) {
+    solenoid.angle += 0.004;
+    solenoid.coilPulse *= 0.94;
   }
 }
 
@@ -258,6 +306,79 @@ function drawRoseWindow() {
   }
 }
 
+function drawSolenoid() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const orbitR = 165;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Solenoid magnetic field rings
+  for (let r = 50; r <= 210; r += 40) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(122, 162, 255, ${0.12 + solenoid.coilPulse * 0.25})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Central solenoid coil core
+  ctx.beginPath();
+  ctx.arc(0, 0, 34 + solenoid.coilPulse * 8, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(168, 85, 247, ${0.25 + solenoid.coilPulse * 0.45})`;
+  ctx.fill();
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  let lockedCount = 0;
+
+  // Draw symmetry-shard pairs and connecting axis lines
+  solenoid.shards.forEach((shard, idx) => {
+    if (shard.locked) lockedCount++;
+    const a = solenoid.angle + shard.baseAngle;
+    const sx = Math.cos(a) * orbitR;
+    const sy = Math.sin(a) * orbitR;
+
+    // Symmetry axis line to center
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(sx, sy);
+    ctx.strokeStyle = shard.locked
+      ? 'rgba(76, 201, 240, 0.75)'
+      : 'rgba(150, 170, 220, 0.18)';
+    ctx.lineWidth = shard.locked ? 2.5 : 1;
+    ctx.stroke();
+
+    // Diamond shard
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-20, 0);
+    ctx.lineTo(0, -12);
+    ctx.closePath();
+
+    ctx.fillStyle = shard.locked ? '#4cc9f0' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = shard.locked ? '#ffffff' : 'rgba(158, 192, 255, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  if (lockedCount === solenoid.shards.length) {
+    objectiveText.textContent = 'Symmetry-Shard Solenoid Aligned! All 6 shards are in harmonic resonance.';
+  } else {
+    objectiveText.textContent = `Solenoid Resonance: ${lockedCount} / ${solenoid.shards.length} shards charged (Pulse near a shard to mirror-charge its pair)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -306,6 +427,8 @@ function draw() {
 
   if (currentPhase === 2) {
     drawRoseWindow();
+  } else if (currentPhase === 3) {
+    drawSolenoid();
   }
 
   pulses.forEach((p) => {
