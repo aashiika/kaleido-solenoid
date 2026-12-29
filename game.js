@@ -8,6 +8,7 @@ const startBtn = document.getElementById('startBtn');
 const btnPhase1 = document.getElementById('btnPhase1');
 const btnPhase2 = document.getElementById('btnPhase2');
 const btnPhase3 = document.getElementById('btnPhase3');
+const btnPhase4 = document.getElementById('btnPhase4');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -59,11 +60,23 @@ const solenoid = {
   coilPulse: 0
 };
 
+// Phase 4: Symmetry Axes identification state
+const symmetryPuzzle = {
+  axes: [
+    { angle: 0, isTrue: true, found: false, wrongFlash: 0 },
+    { angle: Math.PI / 6, isTrue: false, found: false, wrongFlash: 0 },
+    { angle: Math.PI / 3, isTrue: true, found: false, wrongFlash: 0 },
+    { angle: Math.PI / 2, isTrue: false, found: false, wrongFlash: 0 },
+    { angle: (2 * Math.PI) / 3, isTrue: true, found: false, wrongFlash: 0 }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
   btnPhase2.classList.toggle('active', phase === 2);
   btnPhase3.classList.toggle('active', phase === 3);
+  btnPhase4.classList.toggle('active', phase === 4);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -71,9 +84,12 @@ function setPhase(phase) {
   } else if (phase === 2) {
     phaseBadge.textContent = 'PHASE 2: STAINED-GLASS ROSE WINDOW';
     objectiveText.textContent = 'Pulse near the Rose Window petals to illuminate the sacred glass';
-  } else {
+  } else if (phase === 3) {
     phaseBadge.textContent = 'PHASE 3: SYMMETRY-SHARD SOLENOID';
     objectiveText.textContent = 'Pulse near any Symmetry Shard to mirror-charge its opposite pair';
+  } else {
+    phaseBadge.textContent = 'PHASE 4: IDENTIFY THE SYMMETRY AXES';
+    objectiveText.textContent = 'Pulse on the true lines of symmetry of the triangular mandala';
   }
 }
 
@@ -98,6 +114,12 @@ btnPhase3.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(3);
+});
+
+btnPhase4.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(4);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -147,7 +169,29 @@ function emitPulse() {
     illuminateRosePetals(player.x, player.y, 170);
   } else if (currentPhase === 3) {
     chargeSymmetryShards(player.x, player.y, 160);
+  } else if (currentPhase === 4) {
+    checkSymmetryAxis(player.x, player.y);
   }
+}
+
+function checkSymmetryAxis(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const dx = px - cx;
+  const dy = py - cy;
+  if (Math.hypot(dx, dy) < 25) return;
+
+  symmetryPuzzle.axes.forEach((axis) => {
+    // Perpendicular distance from player to the infinite axis line through (cx, cy)
+    const distToLine = Math.abs(dx * Math.sin(axis.angle) - dy * Math.cos(axis.angle));
+    if (distToLine < 26) {
+      if (axis.isTrue) {
+        axis.found = true;
+      } else {
+        axis.wrongFlash = 1;
+      }
+    }
+  });
 }
 
 function chargeSymmetryShards(px, py, range) {
@@ -239,6 +283,10 @@ function update() {
   } else if (currentPhase === 3) {
     solenoid.angle += 0.004;
     solenoid.coilPulse *= 0.94;
+  } else if (currentPhase === 4) {
+    symmetryPuzzle.axes.forEach((axis) => {
+      if (axis.wrongFlash > 0) axis.wrongFlash = Math.max(0, axis.wrongFlash - 0.03);
+    });
   }
 }
 
@@ -379,6 +427,72 @@ function drawSolenoid() {
   }
 }
 
+function drawSymmetryAxes() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Draw a 3-fold symmetric triangular mandala (true axes at 0°, 60°, 120°)
+  for (let i = 0; i < 3; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI * 2) / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(145, -38);
+    ctx.lineTo(185, 0);
+    ctx.lineTo(145, 38);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(158, 192, 255, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(158, 192, 255, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let foundCount = 0;
+  const totalTrue = symmetryPuzzle.axes.filter((a) => a.isTrue).length;
+
+  symmetryPuzzle.axes.forEach((axis) => {
+    if (axis.isTrue && axis.found) foundCount++;
+
+    const len = 240;
+    const x1 = Math.cos(axis.angle) * len;
+    const y1 = Math.sin(axis.angle) * len;
+
+    ctx.beginPath();
+    ctx.moveTo(-x1, -y1);
+    ctx.lineTo(x1, y1);
+
+    if (axis.found) {
+      ctx.strokeStyle = '#06d6a0';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+    } else if (axis.wrongFlash > 0) {
+      ctx.strokeStyle = `rgba(255, 77, 109, ${0.4 + axis.wrongFlash * 0.6})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+    } else {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 8]);
+    }
+
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  ctx.restore();
+
+  if (foundCount === totalTrue) {
+    objectiveText.textContent = 'All 3 Symmetry Axes Identified! The mandala is in perfect balance.';
+  } else {
+    objectiveText.textContent = `Symmetry Axes Found: ${foundCount} / ${totalTrue} (Pulse on a dashed line to test it)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -429,6 +543,8 @@ function draw() {
     drawRoseWindow();
   } else if (currentPhase === 3) {
     drawSolenoid();
+  } else if (currentPhase === 4) {
+    drawSymmetryAxes();
   }
 
   pulses.forEach((p) => {
