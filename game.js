@@ -13,6 +13,7 @@ const btnPhase5 = document.getElementById('btnPhase5');
 const btnPhase6 = document.getElementById('btnPhase6');
 const btnPhase7 = document.getElementById('btnPhase7');
 const btnPhase8 = document.getElementById('btnPhase8');
+const btnPhase9 = document.getElementById('btnPhase9');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -115,6 +116,17 @@ const twoPinSeq = {
   ]
 };
 
+// Phase 9: Pulse-driven space mechanic state
+const pulseSpace = {
+  targetR: 130,
+  nodes: [
+    { angle: 0, dist: 210, locked: false },
+    { angle: (Math.PI * 2) / 3, dist: 65, locked: false },
+    { angle: (Math.PI * 4) / 3, dist: 230, locked: false }
+  ],
+  warpFlash: 0
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -125,6 +137,7 @@ function setPhase(phase) {
   btnPhase6.classList.toggle('active', phase === 6);
   btnPhase7.classList.toggle('active', phase === 7);
   btnPhase8.classList.toggle('active', phase === 8);
+  btnPhase9.classList.toggle('active', phase === 9);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -147,9 +160,12 @@ function setPhase(phase) {
   } else if (phase === 7) {
     phaseBadge.textContent = 'PHASE 7: RHYTHMIC PULSE TIMING';
     objectiveText.textContent = 'Pulse when the contracting ring aligns with the golden target ring';
-  } else {
+  } else if (phase === 8) {
     phaseBadge.textContent = 'PHASE 8: TWO-PIN SEQUENCE';
     objectiveText.textContent = 'Activate Pin 1 first, then Pin 2 in sequence';
+  } else {
+    phaseBadge.textContent = 'PHASE 9: PULSE-DRIVEN SPACE';
+    objectiveText.textContent = 'Pulse to warp space and pull/push the 3 spatial nodes onto the golden orbit';
   }
 }
 
@@ -204,6 +220,12 @@ btnPhase8.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(8);
+});
+
+btnPhase9.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(9);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -263,7 +285,29 @@ function emitPulse() {
     checkRhythmPulse();
   } else if (currentPhase === 8) {
     nudgeTwoPinSeq(player.x, player.y);
+  } else if (currentPhase === 9) {
+    warpPulseSpace(player.x, player.y);
   }
+}
+
+function warpPulseSpace(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  pulseSpace.warpFlash = 1;
+
+  pulseSpace.nodes.forEach((node) => {
+    if (node.locked) return;
+    const nx = cx + Math.cos(node.angle) * node.dist;
+    const ny = cy + Math.sin(node.angle) * node.dist;
+    if (Math.hypot(px - nx, py - ny) < 160) {
+      const step = node.dist > pulseSpace.targetR ? -26 : 26;
+      node.dist += step;
+      if (Math.abs(node.dist - pulseSpace.targetR) <= 14) {
+        node.dist = pulseSpace.targetR;
+        node.locked = true;
+      }
+    }
+  });
 }
 
 function nudgeTwoPinSeq(px, py) {
@@ -465,6 +509,8 @@ function update() {
     twoPinSeq.pins.forEach((pin) => {
       if (pin.wrongFlash > 0) pin.wrongFlash = Math.max(0, pin.wrongFlash - 0.04);
     });
+  } else if (currentPhase === 9) {
+    if (pulseSpace.warpFlash > 0) pulseSpace.warpFlash = Math.max(0, pulseSpace.warpFlash - 0.04);
   }
 }
 
@@ -952,6 +998,63 @@ function drawTwoPinSeq() {
   }
 }
 
+function drawPulseSpace() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Concentric spatial warp rings
+  for (let r = 65; r <= 245; r += 45) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r + pulseSpace.warpFlash * 6, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(158, 192, 255, ${0.12 + pulseSpace.warpFlash * 0.25})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Target golden orbit
+  ctx.beginPath();
+  ctx.arc(0, 0, pulseSpace.targetR, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let lockedCount = 0;
+
+  pulseSpace.nodes.forEach((node) => {
+    if (node.locked) lockedCount++;
+    const nx = Math.cos(node.angle) * node.dist;
+    const ny = Math.sin(node.angle) * node.dist;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(nx, ny);
+    ctx.strokeStyle = node.locked ? 'rgba(6, 214, 160, 0.6)' : 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(nx, ny, 14, 0, Math.PI * 2);
+    ctx.fillStyle = node.locked ? '#06d6a0' : '#c084fc';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (lockedCount === pulseSpace.nodes.length) {
+    objectiveText.textContent = 'Pulse-Driven Space Harmonized! All 3 spatial nodes aligned on the golden orbit.';
+  } else {
+    objectiveText.textContent = `Spatial Nodes Aligned: ${lockedCount} / ${pulseSpace.nodes.length} (Pulse near a node to shift it onto the gold orbit)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1012,6 +1115,8 @@ function draw() {
     drawRhythm();
   } else if (currentPhase === 8) {
     drawTwoPinSeq();
+  } else if (currentPhase === 9) {
+    drawPulseSpace();
   }
 
   pulses.forEach((p) => {
