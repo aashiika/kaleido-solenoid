@@ -11,6 +11,7 @@ const btnPhase3 = document.getElementById('btnPhase3');
 const btnPhase4 = document.getElementById('btnPhase4');
 const btnPhase5 = document.getElementById('btnPhase5');
 const btnPhase6 = document.getElementById('btnPhase6');
+const btnPhase7 = document.getElementById('btnPhase7');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -94,6 +95,16 @@ const practicePin = {
   flash: 0
 };
 
+// Phase 7: Rhythmic pulse timing state
+const rhythm = {
+  beatRadius: 210,
+  targetRadius: 72,
+  hits: 0,
+  goal: 5,
+  feedbackFlash: 0,
+  feedbackColor: '#06d6a0'
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -102,6 +113,7 @@ function setPhase(phase) {
   btnPhase4.classList.toggle('active', phase === 4);
   btnPhase5.classList.toggle('active', phase === 5);
   btnPhase6.classList.toggle('active', phase === 6);
+  btnPhase7.classList.toggle('active', phase === 7);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -118,9 +130,12 @@ function setPhase(phase) {
   } else if (phase === 5) {
     phaseBadge.textContent = 'PHASE 5: THE FIRST PIN LOCK';
     objectiveText.textContent = 'Pulse near each radial pin to drive it to the golden shear line';
-  } else {
+  } else if (phase === 6) {
     phaseBadge.textContent = 'PHASE 6: PRACTICE SINGLE PIN-LOCK';
     objectiveText.textContent = 'Pulse near the spring-loaded pin to seat it before it slips back';
+  } else {
+    phaseBadge.textContent = 'PHASE 7: RHYTHMIC PULSE TIMING';
+    objectiveText.textContent = 'Pulse when the contracting ring aligns with the golden target ring';
   }
 }
 
@@ -163,6 +178,12 @@ btnPhase6.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(6);
+});
+
+btnPhase7.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(7);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -218,6 +239,21 @@ function emitPulse() {
     nudgePinLock(player.x, player.y);
   } else if (currentPhase === 6) {
     nudgePracticePin(player.x, player.y);
+  } else if (currentPhase === 7) {
+    checkRhythmPulse();
+  }
+}
+
+function checkRhythmPulse() {
+  if (rhythm.hits >= rhythm.goal) return;
+  const diff = Math.abs(rhythm.beatRadius - rhythm.targetRadius);
+  if (diff <= 22) {
+    rhythm.hits++;
+    rhythm.feedbackColor = '#06d6a0';
+    rhythm.feedbackFlash = 1;
+  } else {
+    rhythm.feedbackColor = '#ff4d6d';
+    rhythm.feedbackFlash = 0.8;
   }
 }
 
@@ -375,6 +411,10 @@ function update() {
       practicePin.pos = Math.max(70, practicePin.pos - 0.22);
     }
     if (practicePin.flash > 0) practicePin.flash = Math.max(0, practicePin.flash - 0.04);
+  } else if (currentPhase === 7) {
+    rhythm.beatRadius -= 2.2;
+    if (rhythm.beatRadius < 24) rhythm.beatRadius = 210;
+    if (rhythm.feedbackFlash > 0) rhythm.feedbackFlash = Math.max(0, rhythm.feedbackFlash - 0.05);
   }
 }
 
@@ -730,6 +770,54 @@ function drawPracticePin() {
   }
 }
 
+function drawRhythm() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const done = rhythm.hits >= rhythm.goal;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Target timing ring
+  ctx.beginPath();
+  ctx.arc(0, 0, rhythm.targetRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = done ? '#06d6a0' : 'rgba(253, 224, 71, 0.75)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Contracting beat ring
+  if (!done) {
+    ctx.beginPath();
+    ctx.arc(0, 0, rhythm.beatRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(158, 192, 255, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  // Center core with hit/miss feedback
+  ctx.beginPath();
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
+  ctx.fillStyle = done
+    ? '#06d6a0'
+    : rhythm.feedbackFlash > 0
+      ? rhythm.feedbackColor
+      : 'rgba(158, 192, 255, 0.2)';
+  ctx.globalAlpha = done ? 1 : 0.35 + rhythm.feedbackFlash * 0.65;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (done) {
+    objectiveText.textContent = 'Rhythmic Pulse Timing Mastered! 5 / 5 on-beat pulses.';
+  } else {
+    objectiveText.textContent = `On-Beat Pulses: ${rhythm.hits} / ${rhythm.goal} (Pulse when the blue ring hits the gold ring)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -786,6 +874,8 @@ function draw() {
     drawPinLock();
   } else if (currentPhase === 6) {
     drawPracticePin();
+  } else if (currentPhase === 7) {
+    drawRhythm();
   }
 
   pulses.forEach((p) => {
