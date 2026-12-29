@@ -25,6 +25,7 @@ const btnPhase17 = document.getElementById('btnPhase17');
 const btnPhase18 = document.getElementById('btnPhase18');
 const btnPhase19 = document.getElementById('btnPhase19');
 const btnPhase20 = document.getElementById('btnPhase20');
+const btnPhase21 = document.getElementById('btnPhase21');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -254,6 +255,16 @@ const splitLanePins = {
   ]
 };
 
+// Phase 21: Faster rhythmic sequences
+const fastRhythm = {
+  beatRadius: 210,
+  targetRadius: 72,
+  streak: 0,
+  goal: 6,
+  feedbackFlash: 0,
+  feedbackColor: '#06d6a0'
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -276,6 +287,7 @@ function setPhase(phase) {
   btnPhase18.classList.toggle('active', phase === 18);
   btnPhase19.classList.toggle('active', phase === 19);
   btnPhase20.classList.toggle('active', phase === 20);
+  btnPhase21.classList.toggle('active', phase === 21);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -334,9 +346,12 @@ function setPhase(phase) {
   } else if (phase === 19) {
     phaseBadge.textContent = 'PHASE 19: CHANGING SYMMETRY AXES';
     objectiveText.textContent = 'Pulse on the mirrored node across the shifting symmetry axis';
-  } else {
+  } else if (phase === 20) {
     phaseBadge.textContent = 'PHASE 20: SPLIT-LANE PIN-LOCKS';
     objectiveText.textContent = 'Cross between upper and lower lanes and pulse near all 4 pin-locks';
+  } else {
+    phaseBadge.textContent = 'PHASE 21: FASTER RHYTHMIC SEQUENCES';
+    objectiveText.textContent = 'Land 6 consecutive on-beat pulses at high tempo';
   }
 }
 
@@ -465,6 +480,12 @@ btnPhase20.addEventListener('click', () => {
   setPhase(20);
 });
 
+btnPhase21.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(21);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -548,6 +569,21 @@ function emitPulse() {
     checkShiftingAxisMirror(player.x, player.y);
   } else if (currentPhase === 20) {
     activateSplitLanePin(player.x, player.y);
+  } else if (currentPhase === 21) {
+    checkFastRhythm();
+  }
+}
+
+function checkFastRhythm() {
+  if (fastRhythm.streak >= fastRhythm.goal) return;
+  if (Math.abs(fastRhythm.beatRadius - fastRhythm.targetRadius) <= 22) {
+    fastRhythm.streak++;
+    fastRhythm.feedbackColor = '#06d6a0';
+    fastRhythm.feedbackFlash = 1;
+  } else {
+    fastRhythm.streak = 0;
+    fastRhythm.feedbackColor = '#ff4d6d';
+    fastRhythm.feedbackFlash = 1;
   }
 }
 
@@ -962,6 +998,10 @@ function update() {
     if (shiftingAxes.timer % 180 === 0) {
       shiftingAxes.axisAngle += Math.PI / 4;
     }
+  } else if (currentPhase === 21) {
+    fastRhythm.beatRadius -= 3.6;
+    if (fastRhythm.beatRadius < 24) fastRhythm.beatRadius = 210;
+    if (fastRhythm.feedbackFlash > 0) fastRhythm.feedbackFlash = Math.max(0, fastRhythm.feedbackFlash - 0.05);
   }
 }
 
@@ -2125,6 +2165,49 @@ function drawSplitLanePins() {
   }
 }
 
+function drawFastRhythm() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const done = fastRhythm.streak >= fastRhythm.goal;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, fastRhythm.targetRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = done ? '#06d6a0' : 'rgba(253, 224, 71, 0.8)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  if (!done) {
+    ctx.beginPath();
+    ctx.arc(0, 0, fastRhythm.beatRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
+  ctx.fillStyle = done
+    ? '#06d6a0'
+    : fastRhythm.feedbackFlash > 0
+      ? fastRhythm.feedbackColor
+      : 'rgba(192, 132, 252, 0.2)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (done) {
+    objectiveText.textContent = 'Fast Rhythmic Sequence Mastered! 6 / 6 consecutive on-beat pulses.';
+  } else {
+    objectiveText.textContent = `High-Tempo Streak: ${fastRhythm.streak} / ${fastRhythm.goal} (Missing resets streak)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -2209,6 +2292,8 @@ function draw() {
     drawShiftingAxes();
   } else if (currentPhase === 20) {
     drawSplitLanePins();
+  } else if (currentPhase === 21) {
+    drawFastRhythm();
   }
 
   pulses.forEach((p) => {
