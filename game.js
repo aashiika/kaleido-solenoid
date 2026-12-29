@@ -22,6 +22,7 @@ const btnPhase14 = document.getElementById('btnPhase14');
 const btnPhase15 = document.getElementById('btnPhase15');
 const btnPhase16 = document.getElementById('btnPhase16');
 const btnPhase17 = document.getElementById('btnPhase17');
+const btnPhase18 = document.getElementById('btnPhase18');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -222,6 +223,15 @@ const ebbFlood = {
   ]
 };
 
+// Phase 18: Practice reversing pulse direction
+const reversePulse = {
+  reversed: false,
+  targets: [
+    { dx: -130, dy: 0, reqReversed: false, label: 'OUT', lit: false },
+    { dx: 130, dy: 0, reqReversed: true, label: 'IN', lit: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -241,6 +251,7 @@ function setPhase(phase) {
   btnPhase15.classList.toggle('active', phase === 15);
   btnPhase16.classList.toggle('active', phase === 16);
   btnPhase17.classList.toggle('active', phase === 17);
+  btnPhase18.classList.toggle('active', phase === 18);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -290,9 +301,12 @@ function setPhase(phase) {
   } else if (phase === 16) {
     phaseBadge.textContent = 'PHASE 16: TIDE-CURRENT MECHANICS';
     objectiveText.textContent = 'Navigate the oscillating tide current and pulse near all 3 buoys';
-  } else {
+  } else if (phase === 17) {
     phaseBadge.textContent = 'PHASE 17: EBB & FLOOD INTERVALS';
     objectiveText.textContent = 'Pulse each gate during its matching tide interval (FLOOD, SLACK, or EBB)';
+  } else {
+    phaseBadge.textContent = 'PHASE 18: REVERSE PULSE DIRECTION';
+    objectiveText.textContent = 'Press R to reverse pulse direction (OUTWARD / INWARD) and activate both targets';
   }
 }
 
@@ -403,11 +417,19 @@ btnPhase17.addEventListener('click', () => {
   setPhase(17);
 });
 
+btnPhase18.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(18);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
     e.preventDefault();
     emitPulse();
+  } else if (e.key.toLowerCase() === 'r' && started && currentPhase === 18) {
+    reversePulse.reversed = !reversePulse.reversed;
   }
 });
 
@@ -478,7 +500,19 @@ function emitPulse() {
     anchorTideBuoy(player.x, player.y);
   } else if (currentPhase === 17) {
     activateEbbFloodGate(player.x, player.y);
+  } else if (currentPhase === 18) {
+    activateReverseTarget(player.x, player.y);
   }
+}
+
+function activateReverseTarget(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  reversePulse.targets.forEach((t) => {
+    if (Math.hypot(px - (cx + t.dx), py - (cy + t.dy)) < 120 && t.reqReversed === reversePulse.reversed) {
+      t.lit = true;
+    }
+  });
 }
 
 function activateEbbFloodGate(px, py) {
@@ -1857,6 +1891,51 @@ function drawEbbFlood() {
   }
 }
 
+function drawReversePulse() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Polarity indicator
+  ctx.fillStyle = reversePulse.reversed ? '#c084fc' : '#4cc9f0';
+  ctx.font = 'bold 15px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    `PULSE DIRECTION: ${reversePulse.reversed ? 'INWARD (REVERSED)' : 'OUTWARD (NORMAL)'} · [Press R]`,
+    0,
+    -110
+  );
+
+  let litCount = 0;
+
+  reversePulse.targets.forEach((t) => {
+    if (t.lit) litCount++;
+    ctx.beginPath();
+    ctx.arc(t.dx, t.dy, 24, 0, Math.PI * 2);
+    ctx.fillStyle = t.lit ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = t.lit ? '#ffffff' : t.reqReversed ? '#c084fc' : '#4cc9f0';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.label, t.dx, t.dy);
+  });
+
+  ctx.restore();
+
+  if (litCount === reversePulse.targets.length) {
+    objectiveText.textContent = 'Pulse Reversal Mastered! Both OUTWARD and INWARD targets activated.';
+  } else {
+    objectiveText.textContent = `Targets Activated: ${litCount} / 2 (Press R to toggle direction)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1935,6 +2014,8 @@ function draw() {
     drawTideCurrent();
   } else if (currentPhase === 17) {
     drawEbbFlood();
+  } else if (currentPhase === 18) {
+    drawReversePulse();
   }
 
   pulses.forEach((p) => {
