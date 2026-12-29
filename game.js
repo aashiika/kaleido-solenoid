@@ -17,6 +17,7 @@ const btnPhase9 = document.getElementById('btnPhase9');
 const btnPhase10 = document.getElementById('btnPhase10');
 const btnPhase11 = document.getElementById('btnPhase11');
 const btnPhase12 = document.getElementById('btnPhase12');
+const btnPhase13 = document.getElementById('btnPhase13');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -168,6 +169,16 @@ const level1Finale = {
   ]
 };
 
+// Phase 13: Split-lane challenge state
+const splitLanes = {
+  nodes: [
+    { lane: -1, dx: -160, lit: false },
+    { lane: -1, dx: 160, lit: false },
+    { lane: 1, dx: -160, lit: false },
+    { lane: 1, dx: 160, lit: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -182,6 +193,7 @@ function setPhase(phase) {
   btnPhase10.classList.toggle('active', phase === 10);
   btnPhase11.classList.toggle('active', phase === 11);
   btnPhase12.classList.toggle('active', phase === 12);
+  btnPhase13.classList.toggle('active', phase === 13);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -216,9 +228,12 @@ function setPhase(phase) {
   } else if (phase === 11) {
     phaseBadge.textContent = 'PHASE 11: TIMED MULTI-PIN LOCK';
     objectiveText.textContent = 'Pulse near each pin ONLY when the blue beat ring hits the gold timing ring';
-  } else {
+  } else if (phase === 12) {
     phaseBadge.textContent = 'PHASE 12: LEVEL 1 FINAL CHALLENGE';
     objectiveText.textContent = 'Pulse on-beat near a shard-pin to mirror-lock its opposite pair';
+  } else {
+    phaseBadge.textContent = 'PHASE 13: SPLIT-LANE CHALLENGE';
+    objectiveText.textContent = 'Clear all 4 nodes across both upper and lower lanes';
   }
 }
 
@@ -299,6 +314,12 @@ btnPhase12.addEventListener('click', () => {
   setPhase(12);
 });
 
+btnPhase13.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(13);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -364,7 +385,22 @@ function emitPulse() {
     activateTimedPin(player.x, player.y);
   } else if (currentPhase === 12) {
     activateFinalePin(player.x, player.y);
+  } else if (currentPhase === 13) {
+    activateSplitLaneNode(player.x, player.y);
   }
+}
+
+function activateSplitLaneNode(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  splitLanes.nodes.forEach((n) => {
+    const nx = cx + n.dx;
+    const ny = cy + n.lane * 95;
+    if (Math.hypot(px - nx, py - ny) < 120) {
+      n.lit = true;
+    }
+  });
 }
 
 function activateFinalePin(px, py) {
@@ -1399,6 +1435,58 @@ function drawLevel1Finale() {
   }
 }
 
+function drawSplitLanes() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Upper and lower lane tracks
+  [-95, 95].forEach((yOff) => {
+    ctx.beginPath();
+    ctx.moveTo(-260, yOff);
+    ctx.lineTo(260, yOff);
+    ctx.strokeStyle = 'rgba(158, 192, 255, 0.25)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  });
+
+  // Central divider with crossover gap
+  ctx.beginPath();
+  ctx.moveTo(-260, 0);
+  ctx.lineTo(-55, 0);
+  ctx.moveTo(55, 0);
+  ctx.lineTo(260, 0);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let litCount = 0;
+
+  splitLanes.nodes.forEach((n) => {
+    if (n.lit) litCount++;
+    const ny = n.lane * 95;
+    ctx.beginPath();
+    ctx.arc(n.dx, ny, 16, 0, Math.PI * 2);
+    ctx.fillStyle = n.lit ? '#06d6a0' : 'rgba(192, 132, 252, 0.35)';
+    ctx.fill();
+    ctx.strokeStyle = n.lit ? '#ffffff' : '#c084fc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (litCount === splitLanes.nodes.length) {
+    objectiveText.textContent = 'Split-Lane Challenge Complete! All 4 lane nodes harmonized.';
+  } else {
+    objectiveText.textContent = `Split-Lane Nodes: ${litCount} / ${splitLanes.nodes.length} (Cross between lanes and pulse near nodes)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1467,6 +1555,8 @@ function draw() {
     drawTimedPins();
   } else if (currentPhase === 12) {
     drawLevel1Finale();
+  } else if (currentPhase === 13) {
+    drawSplitLanes();
   }
 
   pulses.forEach((p) => {
