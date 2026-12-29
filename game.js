@@ -24,6 +24,7 @@ const btnPhase16 = document.getElementById('btnPhase16');
 const btnPhase17 = document.getElementById('btnPhase17');
 const btnPhase18 = document.getElementById('btnPhase18');
 const btnPhase19 = document.getElementById('btnPhase19');
+const btnPhase20 = document.getElementById('btnPhase20');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -243,6 +244,16 @@ const shiftingAxes = {
   dist: 130
 };
 
+// Phase 20: Activate pin-locks across split lanes
+const splitLanePins = {
+  pins: [
+    { lane: -1, dx: -150, locked: false },
+    { lane: -1, dx: 150, locked: false },
+    { lane: 1, dx: -150, locked: false },
+    { lane: 1, dx: 150, locked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -264,6 +275,7 @@ function setPhase(phase) {
   btnPhase17.classList.toggle('active', phase === 17);
   btnPhase18.classList.toggle('active', phase === 18);
   btnPhase19.classList.toggle('active', phase === 19);
+  btnPhase20.classList.toggle('active', phase === 20);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -319,9 +331,12 @@ function setPhase(phase) {
   } else if (phase === 18) {
     phaseBadge.textContent = 'PHASE 18: REVERSE PULSE DIRECTION';
     objectiveText.textContent = 'Press R to reverse pulse direction (OUTWARD / INWARD) and activate both targets';
-  } else {
+  } else if (phase === 19) {
     phaseBadge.textContent = 'PHASE 19: CHANGING SYMMETRY AXES';
     objectiveText.textContent = 'Pulse on the mirrored node across the shifting symmetry axis';
+  } else {
+    phaseBadge.textContent = 'PHASE 20: SPLIT-LANE PIN-LOCKS';
+    objectiveText.textContent = 'Cross between upper and lower lanes and pulse near all 4 pin-locks';
   }
 }
 
@@ -444,6 +459,12 @@ btnPhase19.addEventListener('click', () => {
   setPhase(19);
 });
 
+btnPhase20.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(20);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -525,7 +546,19 @@ function emitPulse() {
     activateReverseTarget(player.x, player.y);
   } else if (currentPhase === 19) {
     checkShiftingAxisMirror(player.x, player.y);
+  } else if (currentPhase === 20) {
+    activateSplitLanePin(player.x, player.y);
   }
+}
+
+function activateSplitLanePin(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  splitLanePins.pins.forEach((p) => {
+    if (Math.hypot(px - (cx + p.dx), py - (cy + p.lane * 95)) < 120) {
+      p.locked = true;
+    }
+  });
 }
 
 function checkShiftingAxisMirror(px, py) {
@@ -2030,6 +2063,68 @@ function drawShiftingAxes() {
   }
 }
 
+function drawSplitLanePins() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Upper and lower lane tracks
+  [-95, 95].forEach((yOff) => {
+    ctx.beginPath();
+    ctx.moveTo(-260, yOff);
+    ctx.lineTo(260, yOff);
+    ctx.strokeStyle = 'rgba(158, 192, 255, 0.25)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  });
+
+  // Central divider with crossover gap
+  ctx.beginPath();
+  ctx.moveTo(-260, 0);
+  ctx.lineTo(-55, 0);
+  ctx.moveTo(55, 0);
+  ctx.lineTo(260, 0);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let lockedCount = 0;
+
+  splitLanePins.pins.forEach((p) => {
+    if (p.locked) lockedCount++;
+    const py = p.lane * 95;
+
+    // Pin housing
+    ctx.beginPath();
+    ctx.moveTo(p.dx, py - 24);
+    ctx.lineTo(p.dx, py + 24);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    // Pin tumbler
+    ctx.beginPath();
+    ctx.arc(p.dx, p.locked ? py : py - 14 * p.lane, 9, 0, Math.PI * 2);
+    ctx.fillStyle = p.locked ? '#06d6a0' : '#fde047';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (lockedCount === splitLanePins.pins.length) {
+    objectiveText.textContent = 'Split-Lane Pin-Locks Complete! All 4 pins locked across both lanes.';
+  } else {
+    objectiveText.textContent = `Split-Lane Pins Locked: ${lockedCount} / ${splitLanePins.pins.length} (Cross lanes and pulse near each pin)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -2112,6 +2207,8 @@ function draw() {
     drawReversePulse();
   } else if (currentPhase === 19) {
     drawShiftingAxes();
+  } else if (currentPhase === 20) {
+    drawSplitLanePins();
   }
 
   pulses.forEach((p) => {
