@@ -18,6 +18,7 @@ const btnPhase10 = document.getElementById('btnPhase10');
 const btnPhase11 = document.getElementById('btnPhase11');
 const btnPhase12 = document.getElementById('btnPhase12');
 const btnPhase13 = document.getElementById('btnPhase13');
+const btnPhase14 = document.getElementById('btnPhase14');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -179,6 +180,16 @@ const splitLanes = {
   ]
 };
 
+// Phase 14: Dual-target pin-locks (inner + outer notch per pin)
+const dualPins = {
+  innerTarget: 105,
+  outerTarget: 165,
+  pins: [
+    { angle: Math.PI, innerLocked: false, outerLocked: false },
+    { angle: 0, innerLocked: false, outerLocked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -194,6 +205,7 @@ function setPhase(phase) {
   btnPhase11.classList.toggle('active', phase === 11);
   btnPhase12.classList.toggle('active', phase === 12);
   btnPhase13.classList.toggle('active', phase === 13);
+  btnPhase14.classList.toggle('active', phase === 14);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -231,9 +243,12 @@ function setPhase(phase) {
   } else if (phase === 12) {
     phaseBadge.textContent = 'PHASE 12: LEVEL 1 FINAL CHALLENGE';
     objectiveText.textContent = 'Pulse on-beat near a shard-pin to mirror-lock its opposite pair';
-  } else {
+  } else if (phase === 13) {
     phaseBadge.textContent = 'PHASE 13: SPLIT-LANE CHALLENGE';
     objectiveText.textContent = 'Clear all 4 nodes across both upper and lower lanes';
+  } else {
+    phaseBadge.textContent = 'PHASE 14: DUAL-TARGET PIN-LOCKS';
+    objectiveText.textContent = 'Pulse near each pin twice: first to lock the inner notch, then the outer notch';
   }
 }
 
@@ -320,6 +335,12 @@ btnPhase13.addEventListener('click', () => {
   setPhase(13);
 });
 
+btnPhase14.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(14);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -387,7 +408,24 @@ function emitPulse() {
     activateFinalePin(player.x, player.y);
   } else if (currentPhase === 13) {
     activateSplitLaneNode(player.x, player.y);
+  } else if (currentPhase === 14) {
+    activateDualPin(player.x, player.y);
   }
+}
+
+function activateDualPin(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  dualPins.pins.forEach((pin) => {
+    const targetR = !pin.innerLocked ? dualPins.innerTarget : dualPins.outerTarget;
+    const nx = cx + Math.cos(pin.angle) * targetR;
+    const ny = cy + Math.sin(pin.angle) * targetR;
+    if (Math.hypot(px - nx, py - ny) < 130) {
+      if (!pin.innerLocked) pin.innerLocked = true;
+      else pin.outerLocked = true;
+    }
+  });
 }
 
 function activateSplitLaneNode(px, py) {
@@ -1487,6 +1525,67 @@ function drawSplitLanes() {
   }
 }
 
+function drawDualPins() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Inner and outer shear-line rings
+  [dualPins.innerTarget, dualPins.outerTarget].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  let totalLocked = 0;
+
+  dualPins.pins.forEach((pin) => {
+    if (pin.innerLocked) totalLocked++;
+    if (pin.outerLocked) totalLocked++;
+
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    // Pin channel
+    ctx.beginPath();
+    ctx.moveTo(45, 0);
+    ctx.lineTo(195, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 16;
+    ctx.stroke();
+
+    // Inner & outer target notches
+    [
+      { r: dualPins.innerTarget, locked: pin.innerLocked },
+      { r: dualPins.outerTarget, locked: pin.outerLocked }
+    ].forEach((t) => {
+      ctx.beginPath();
+      ctx.arc(t.r, 0, 10, 0, Math.PI * 2);
+      ctx.fillStyle = t.locked ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = t.locked ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  if (totalLocked === 4) {
+    objectiveText.textContent = 'Dual-Target Pin-Locks Complete! Both inner and outer notches locked.';
+  } else {
+    objectiveText.textContent = `Dual-Target Notches Locked: ${totalLocked} / 4 (Pulse near each pin to lock inner, then outer)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1557,6 +1656,8 @@ function draw() {
     drawLevel1Finale();
   } else if (currentPhase === 13) {
     drawSplitLanes();
+  } else if (currentPhase === 14) {
+    drawDualPins();
   }
 
   pulses.forEach((p) => {
