@@ -14,6 +14,7 @@ const btnPhase6 = document.getElementById('btnPhase6');
 const btnPhase7 = document.getElementById('btnPhase7');
 const btnPhase8 = document.getElementById('btnPhase8');
 const btnPhase9 = document.getElementById('btnPhase9');
+const btnPhase10 = document.getElementById('btnPhase10');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -127,6 +128,17 @@ const pulseSpace = {
   warpFlash: 0
 };
 
+// Phase 10: Complete a simple mirror symmetry puzzle
+const finalSymmetry = {
+  // Left-side reference offsets from center; right-side mirrors them (+x)
+  nodes: [
+    { dx: -110, dy: -90, lit: false },
+    { dx: -170, dy: 0, lit: false },
+    { dx: -110, dy: 90, lit: false },
+    { dx: -60, dy: -35, lit: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -138,6 +150,7 @@ function setPhase(phase) {
   btnPhase7.classList.toggle('active', phase === 7);
   btnPhase8.classList.toggle('active', phase === 8);
   btnPhase9.classList.toggle('active', phase === 9);
+  btnPhase10.classList.toggle('active', phase === 10);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -163,9 +176,12 @@ function setPhase(phase) {
   } else if (phase === 8) {
     phaseBadge.textContent = 'PHASE 8: TWO-PIN SEQUENCE';
     objectiveText.textContent = 'Activate Pin 1 first, then Pin 2 in sequence';
-  } else {
+  } else if (phase === 9) {
     phaseBadge.textContent = 'PHASE 9: PULSE-DRIVEN SPACE';
     objectiveText.textContent = 'Pulse to warp space and pull/push the 3 spatial nodes onto the golden orbit';
+  } else {
+    phaseBadge.textContent = 'PHASE 10: SYMMETRY PUZZLE';
+    objectiveText.textContent = 'Mirror the left constellation by pulsing on the matching right-side nodes';
   }
 }
 
@@ -228,6 +244,12 @@ btnPhase9.addEventListener('click', () => {
   setPhase(9);
 });
 
+btnPhase10.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(10);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -287,7 +309,22 @@ function emitPulse() {
     nudgeTwoPinSeq(player.x, player.y);
   } else if (currentPhase === 9) {
     warpPulseSpace(player.x, player.y);
+  } else if (currentPhase === 10) {
+    lightMirrorNodes(player.x, player.y);
   }
+}
+
+function lightMirrorNodes(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  finalSymmetry.nodes.forEach((node) => {
+    const rx = cx - node.dx;
+    const ry = cy + node.dy;
+    if (Math.hypot(px - rx, py - ry) < 120) {
+      node.lit = true;
+    }
+  });
 }
 
 function warpPulseSpace(px, py) {
@@ -1055,6 +1092,80 @@ function drawPulseSpace() {
   }
 }
 
+function drawFinalSymmetry() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Vertical mirror axis
+  ctx.beginPath();
+  ctx.moveTo(0, -210);
+  ctx.lineTo(0, 210);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Left-side reference constellation
+  ctx.beginPath();
+  finalSymmetry.nodes.forEach((n, idx) => {
+    if (idx === 0) ctx.moveTo(n.dx, n.dy);
+    else ctx.lineTo(n.dx, n.dy);
+  });
+  ctx.closePath();
+  ctx.strokeStyle = 'rgba(76, 201, 240, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let litCount = 0;
+
+  finalSymmetry.nodes.forEach((n) => {
+    if (n.lit) litCount++;
+
+    // Left reference node (always lit)
+    ctx.beginPath();
+    ctx.arc(n.dx, n.dy, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#4cc9f0';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Right mirror node
+    ctx.beginPath();
+    ctx.arc(-n.dx, n.dy, 12, 0, Math.PI * 2);
+    ctx.fillStyle = n.lit ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = n.lit ? '#ffffff' : 'rgba(253, 224, 71, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Right-side constellation lines once all are lit
+  if (litCount === finalSymmetry.nodes.length) {
+    ctx.beginPath();
+    finalSymmetry.nodes.forEach((n, idx) => {
+      if (idx === 0) ctx.moveTo(-n.dx, n.dy);
+      else ctx.lineTo(-n.dx, n.dy);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(6, 214, 160, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  if (litCount === finalSymmetry.nodes.length) {
+    objectiveText.textContent = 'Symmetry Puzzle Complete! Both halves of the constellation resonate.';
+  } else {
+    objectiveText.textContent = `Mirror Nodes Lit: ${litCount} / ${finalSymmetry.nodes.length} (Pulse near the unlit right-side nodes)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1117,6 +1228,8 @@ function draw() {
     drawTwoPinSeq();
   } else if (currentPhase === 9) {
     drawPulseSpace();
+  } else if (currentPhase === 10) {
+    drawFinalSymmetry();
   }
 
   pulses.forEach((p) => {
