@@ -12,6 +12,7 @@ const btnPhase4 = document.getElementById('btnPhase4');
 const btnPhase5 = document.getElementById('btnPhase5');
 const btnPhase6 = document.getElementById('btnPhase6');
 const btnPhase7 = document.getElementById('btnPhase7');
+const btnPhase8 = document.getElementById('btnPhase8');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -105,6 +106,15 @@ const rhythm = {
   feedbackColor: '#06d6a0'
 };
 
+// Phase 8: Activate two pin-locks in sequence
+const twoPinSeq = {
+  target: 155,
+  pins: [
+    { label: '1', angle: -Math.PI * 0.75, pos: 80, locked: false, wrongFlash: 0 },
+    { label: '2', angle: Math.PI * 0.25, pos: 80, locked: false, wrongFlash: 0 }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -114,6 +124,7 @@ function setPhase(phase) {
   btnPhase5.classList.toggle('active', phase === 5);
   btnPhase6.classList.toggle('active', phase === 6);
   btnPhase7.classList.toggle('active', phase === 7);
+  btnPhase8.classList.toggle('active', phase === 8);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -133,9 +144,12 @@ function setPhase(phase) {
   } else if (phase === 6) {
     phaseBadge.textContent = 'PHASE 6: PRACTICE SINGLE PIN-LOCK';
     objectiveText.textContent = 'Pulse near the spring-loaded pin to seat it before it slips back';
-  } else {
+  } else if (phase === 7) {
     phaseBadge.textContent = 'PHASE 7: RHYTHMIC PULSE TIMING';
     objectiveText.textContent = 'Pulse when the contracting ring aligns with the golden target ring';
+  } else {
+    phaseBadge.textContent = 'PHASE 8: TWO-PIN SEQUENCE';
+    objectiveText.textContent = 'Activate Pin 1 first, then Pin 2 in sequence';
   }
 }
 
@@ -184,6 +198,12 @@ btnPhase7.addEventListener('click', () => {
   started = true;
   introOverlay.classList.add('hidden');
   setPhase(7);
+});
+
+btnPhase8.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(8);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -241,7 +261,33 @@ function emitPulse() {
     nudgePracticePin(player.x, player.y);
   } else if (currentPhase === 7) {
     checkRhythmPulse();
+  } else if (currentPhase === 8) {
+    nudgeTwoPinSeq(player.x, player.y);
   }
+}
+
+function nudgeTwoPinSeq(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const nextIdx = twoPinSeq.pins.findIndex((p) => !p.locked);
+  if (nextIdx === -1) return;
+
+  twoPinSeq.pins.forEach((pin, idx) => {
+    if (pin.locked) return;
+    const tipX = cx + Math.cos(pin.angle) * pin.pos;
+    const tipY = cy + Math.sin(pin.angle) * pin.pos;
+    if (Math.hypot(px - tipX, py - tipY) < 135) {
+      if (idx === nextIdx) {
+        pin.pos = Math.min(twoPinSeq.target, pin.pos + 26);
+        if (pin.pos >= twoPinSeq.target - 3) {
+          pin.pos = twoPinSeq.target;
+          pin.locked = true;
+        }
+      } else {
+        pin.wrongFlash = 1;
+      }
+    }
+  });
 }
 
 function checkRhythmPulse() {
@@ -415,6 +461,10 @@ function update() {
     rhythm.beatRadius -= 2.2;
     if (rhythm.beatRadius < 24) rhythm.beatRadius = 210;
     if (rhythm.feedbackFlash > 0) rhythm.feedbackFlash = Math.max(0, rhythm.feedbackFlash - 0.05);
+  } else if (currentPhase === 8) {
+    twoPinSeq.pins.forEach((pin) => {
+      if (pin.wrongFlash > 0) pin.wrongFlash = Math.max(0, pin.wrongFlash - 0.04);
+    });
   }
 }
 
@@ -818,6 +868,90 @@ function drawRhythm() {
   }
 }
 
+function drawTwoPinSeq() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Golden shear line
+  ctx.beginPath();
+  ctx.arc(0, 0, twoPinSeq.target, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  let lockedCount = 0;
+
+  twoPinSeq.pins.forEach((pin) => {
+    if (pin.locked) lockedCount++;
+
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    ctx.beginPath();
+    ctx.moveTo(45, 0);
+    ctx.lineTo(185, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 16;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(twoPinSeq.target, 0, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = pin.locked ? '#06d6a0' : 'rgba(253, 224, 71, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const pinColor = pin.locked
+      ? '#06d6a0'
+      : pin.wrongFlash > 0
+        ? '#ff4d6d'
+        : '#9ec0ff';
+
+    ctx.beginPath();
+    ctx.moveTo(45, 0);
+    ctx.lineTo(pin.pos, 0);
+    ctx.strokeStyle = pinColor;
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pin.pos, 0, 8, 0, Math.PI * 2);
+    ctx.fillStyle = pinColor;
+    ctx.fill();
+
+    // Label 1 / 2
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pin.label, 198, 0);
+
+    ctx.restore();
+  });
+
+  // Center core
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fillStyle = lockedCount === 2 ? '#06d6a0' : 'rgba(158, 192, 255, 0.15)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (lockedCount === 2) {
+    objectiveText.textContent = 'Two-Pin Sequence Complete! Both pins locked in order (1 → 2).';
+  } else {
+    objectiveText.textContent = `Sequence Progress: ${lockedCount} / 2 (Activate Pin ${lockedCount + 1} next)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -876,6 +1010,8 @@ function draw() {
     drawPracticePin();
   } else if (currentPhase === 7) {
     drawRhythm();
+  } else if (currentPhase === 8) {
+    drawTwoPinSeq();
   }
 
   pulses.forEach((p) => {
