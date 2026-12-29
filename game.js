@@ -26,6 +26,7 @@ const btnPhase18 = document.getElementById('btnPhase18');
 const btnPhase19 = document.getElementById('btnPhase19');
 const btnPhase20 = document.getElementById('btnPhase20');
 const btnPhase21 = document.getElementById('btnPhase21');
+const btnPhase22 = document.getElementById('btnPhase22');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -265,6 +266,18 @@ const fastRhythm = {
   feedbackColor: '#06d6a0'
 };
 
+// Phase 22: Complex dual-target puzzles (4 radial dual-target pins with mirror pairing)
+const complexDual = {
+  innerTarget: 95,
+  outerTarget: 170,
+  pins: [
+    { angle: 0, innerLocked: false, outerLocked: false },
+    { angle: Math.PI / 2, innerLocked: false, outerLocked: false },
+    { angle: Math.PI, innerLocked: false, outerLocked: false },
+    { angle: (3 * Math.PI) / 2, innerLocked: false, outerLocked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -288,6 +301,7 @@ function setPhase(phase) {
   btnPhase19.classList.toggle('active', phase === 19);
   btnPhase20.classList.toggle('active', phase === 20);
   btnPhase21.classList.toggle('active', phase === 21);
+  btnPhase22.classList.toggle('active', phase === 22);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -349,9 +363,12 @@ function setPhase(phase) {
   } else if (phase === 20) {
     phaseBadge.textContent = 'PHASE 20: SPLIT-LANE PIN-LOCKS';
     objectiveText.textContent = 'Cross between upper and lower lanes and pulse near all 4 pin-locks';
-  } else {
+  } else if (phase === 21) {
     phaseBadge.textContent = 'PHASE 21: FASTER RHYTHMIC SEQUENCES';
     objectiveText.textContent = 'Land 6 consecutive on-beat pulses at high tempo';
+  } else {
+    phaseBadge.textContent = 'PHASE 22: COMPLEX DUAL-TARGET PUZZLES';
+    objectiveText.textContent = 'Pulse near each dual-target pin to mirror-lock its inner and outer notches';
   }
 }
 
@@ -486,6 +503,12 @@ btnPhase21.addEventListener('click', () => {
   setPhase(21);
 });
 
+btnPhase22.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(22);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -571,7 +594,29 @@ function emitPulse() {
     activateSplitLanePin(player.x, player.y);
   } else if (currentPhase === 21) {
     checkFastRhythm();
+  } else if (currentPhase === 22) {
+    activateComplexDual(player.x, player.y);
   }
+}
+
+function activateComplexDual(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  complexDual.pins.forEach((pin, idx) => {
+    const targetR = !pin.innerLocked ? complexDual.innerTarget : complexDual.outerTarget;
+    const nx = cx + Math.cos(pin.angle) * targetR;
+    const ny = cy + Math.sin(pin.angle) * targetR;
+    if (Math.hypot(px - nx, py - ny) < 130) {
+      const opp = complexDual.pins[(idx + 2) % 4];
+      if (!pin.innerLocked) {
+        pin.innerLocked = true;
+        opp.innerLocked = true;
+      } else {
+        pin.outerLocked = true;
+        opp.outerLocked = true;
+      }
+    }
+  });
 }
 
 function checkFastRhythm() {
@@ -2208,6 +2253,64 @@ function drawFastRhythm() {
   }
 }
 
+function drawComplexDual() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  [complexDual.innerTarget, complexDual.outerTarget].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  let lockedCount = 0;
+
+  complexDual.pins.forEach((pin) => {
+    if (pin.innerLocked) lockedCount++;
+    if (pin.outerLocked) lockedCount++;
+
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    ctx.beginPath();
+    ctx.moveTo(45, 0);
+    ctx.lineTo(195, 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    [
+      { r: complexDual.innerTarget, locked: pin.innerLocked },
+      { r: complexDual.outerTarget, locked: pin.outerLocked }
+    ].forEach((t) => {
+      ctx.beginPath();
+      ctx.arc(t.r, 0, 9, 0, Math.PI * 2);
+      ctx.fillStyle = t.locked ? '#06d6a0' : 'rgba(255, 255, 255, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = t.locked ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  if (lockedCount === 8) {
+    objectiveText.textContent = 'Complex Dual-Target Puzzle Complete! All 8 notches mirror-locked.';
+  } else {
+    objectiveText.textContent = `Dual-Target Notches: ${lockedCount} / 8 (Pulse near any pin to mirror-lock inner, then outer)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -2294,6 +2397,8 @@ function draw() {
     drawSplitLanePins();
   } else if (currentPhase === 21) {
     drawFastRhythm();
+  } else if (currentPhase === 22) {
+    drawComplexDual();
   }
 
   pulses.forEach((p) => {
