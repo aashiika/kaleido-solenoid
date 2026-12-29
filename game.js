@@ -19,6 +19,7 @@ const btnPhase11 = document.getElementById('btnPhase11');
 const btnPhase12 = document.getElementById('btnPhase12');
 const btnPhase13 = document.getElementById('btnPhase13');
 const btnPhase14 = document.getElementById('btnPhase14');
+const btnPhase15 = document.getElementById('btnPhase15');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -190,6 +191,13 @@ const dualPins = {
   ]
 };
 
+// Phase 15: Activate two targets simultaneously
+const simultaneousTargets = {
+  dx: 95,
+  activated: false,
+  missFlash: 0
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -206,6 +214,7 @@ function setPhase(phase) {
   btnPhase12.classList.toggle('active', phase === 12);
   btnPhase13.classList.toggle('active', phase === 13);
   btnPhase14.classList.toggle('active', phase === 14);
+  btnPhase15.classList.toggle('active', phase === 15);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -246,9 +255,12 @@ function setPhase(phase) {
   } else if (phase === 13) {
     phaseBadge.textContent = 'PHASE 13: SPLIT-LANE CHALLENGE';
     objectiveText.textContent = 'Clear all 4 nodes across both upper and lower lanes';
-  } else {
+  } else if (phase === 14) {
     phaseBadge.textContent = 'PHASE 14: DUAL-TARGET PIN-LOCKS';
     objectiveText.textContent = 'Pulse near each pin twice: first to lock the inner notch, then the outer notch';
+  } else {
+    phaseBadge.textContent = 'PHASE 15: SIMULTANEOUS ACTIVATION';
+    objectiveText.textContent = 'Position between both targets and pulse once to activate them simultaneously';
   }
 }
 
@@ -341,6 +353,12 @@ btnPhase14.addEventListener('click', () => {
   setPhase(14);
 });
 
+btnPhase15.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(15);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -410,6 +428,22 @@ function emitPulse() {
     activateSplitLaneNode(player.x, player.y);
   } else if (currentPhase === 14) {
     activateDualPin(player.x, player.y);
+  } else if (currentPhase === 15) {
+    checkSimultaneous(player.x, player.y);
+  }
+}
+
+function checkSimultaneous(px, py) {
+  if (simultaneousTargets.activated) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  const dLeft = Math.hypot(px - (cx - simultaneousTargets.dx), py - cy);
+  const dRight = Math.hypot(px - (cx + simultaneousTargets.dx), py - cy);
+
+  if (dLeft < 130 && dRight < 130) {
+    simultaneousTargets.activated = true;
+  } else {
+    simultaneousTargets.missFlash = 1;
   }
 }
 
@@ -724,6 +758,8 @@ function update() {
     level1Finale.beatRadius -= 2.3;
     if (level1Finale.beatRadius < 24) level1Finale.beatRadius = 215;
     if (level1Finale.missFlash > 0) level1Finale.missFlash = Math.max(0, level1Finale.missFlash - 0.05);
+  } else if (currentPhase === 15) {
+    if (simultaneousTargets.missFlash > 0) simultaneousTargets.missFlash = Math.max(0, simultaneousTargets.missFlash - 0.05);
   }
 }
 
@@ -1586,6 +1622,55 @@ function drawDualPins() {
   }
 }
 
+function drawSimultaneous() {
+  const cx = width / 2;
+  const cy = height / 2;
+  const done = simultaneousTargets.activated;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Midpoint sweet-spot indicator
+  ctx.beginPath();
+  ctx.arc(0, 0, 38, 0, Math.PI * 2);
+  ctx.strokeStyle = done
+    ? '#06d6a0'
+    : simultaneousTargets.missFlash > 0
+      ? '#ff4d6d'
+      : 'rgba(253, 224, 71, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Bridge line between both targets
+  ctx.beginPath();
+  ctx.moveTo(-simultaneousTargets.dx, 0);
+  ctx.lineTo(simultaneousTargets.dx, 0);
+  ctx.strokeStyle = done ? 'rgba(6, 214, 160, 0.7)' : 'rgba(158, 192, 255, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Left and Right targets
+  [-simultaneousTargets.dx, simultaneousTargets.dx].forEach((xOff) => {
+    ctx.beginPath();
+    ctx.arc(xOff, 0, 20, 0, Math.PI * 2);
+    ctx.fillStyle = done ? '#06d6a0' : 'rgba(192, 132, 252, 0.35)';
+    ctx.fill();
+    ctx.strokeStyle = done ? '#ffffff' : '#c084fc';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (done) {
+    objectiveText.textContent = 'Simultaneous Activation Complete! Both targets resonated from a single pulse.';
+  } else {
+    objectiveText.textContent = 'Move to the center between both targets and pulse once to hit both at once';
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1658,6 +1743,8 @@ function draw() {
     drawSplitLanes();
   } else if (currentPhase === 14) {
     drawDualPins();
+  } else if (currentPhase === 15) {
+    drawSimultaneous();
   }
 
   pulses.forEach((p) => {
