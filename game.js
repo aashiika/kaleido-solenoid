@@ -16,6 +16,7 @@ const btnPhase8 = document.getElementById('btnPhase8');
 const btnPhase9 = document.getElementById('btnPhase9');
 const btnPhase10 = document.getElementById('btnPhase10');
 const btnPhase11 = document.getElementById('btnPhase11');
+const btnPhase12 = document.getElementById('btnPhase12');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -154,6 +155,19 @@ const timedPins = {
   ]
 };
 
+// Phase 12: Level 1 Final Challenge (Symmetry + Solenoid + Timed Pins)
+const level1Finale = {
+  beatRadius: 215,
+  timingTarget: 75,
+  missFlash: 0,
+  pins: [
+    { angle: 0, locked: false },
+    { angle: Math.PI / 2, locked: false },
+    { angle: Math.PI, locked: false },
+    { angle: (3 * Math.PI) / 2, locked: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -167,6 +181,7 @@ function setPhase(phase) {
   btnPhase9.classList.toggle('active', phase === 9);
   btnPhase10.classList.toggle('active', phase === 10);
   btnPhase11.classList.toggle('active', phase === 11);
+  btnPhase12.classList.toggle('active', phase === 12);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -198,9 +213,12 @@ function setPhase(phase) {
   } else if (phase === 10) {
     phaseBadge.textContent = 'PHASE 10: SYMMETRY PUZZLE';
     objectiveText.textContent = 'Mirror the left constellation by pulsing on the matching right-side nodes';
-  } else {
+  } else if (phase === 11) {
     phaseBadge.textContent = 'PHASE 11: TIMED MULTI-PIN LOCK';
     objectiveText.textContent = 'Pulse near each pin ONLY when the blue beat ring hits the gold timing ring';
+  } else {
+    phaseBadge.textContent = 'PHASE 12: LEVEL 1 FINAL CHALLENGE';
+    objectiveText.textContent = 'Pulse on-beat near a shard-pin to mirror-lock its opposite pair';
   }
 }
 
@@ -275,6 +293,12 @@ btnPhase11.addEventListener('click', () => {
   setPhase(11);
 });
 
+btnPhase12.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(12);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -338,7 +362,30 @@ function emitPulse() {
     lightMirrorNodes(player.x, player.y);
   } else if (currentPhase === 11) {
     activateTimedPin(player.x, player.y);
+  } else if (currentPhase === 12) {
+    activateFinalePin(player.x, player.y);
   }
+}
+
+function activateFinalePin(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const onBeat = Math.abs(level1Finale.beatRadius - level1Finale.timingTarget) <= 24;
+
+  if (!onBeat) {
+    level1Finale.missFlash = 1;
+    return;
+  }
+
+  level1Finale.pins.forEach((pin, idx) => {
+    if (pin.locked) return;
+    const tipX = cx + Math.cos(pin.angle) * 145;
+    const tipY = cy + Math.sin(pin.angle) * 145;
+    if (Math.hypot(px - tipX, py - tipY) < 145) {
+      pin.locked = true;
+      level1Finale.pins[(idx + 2) % 4].locked = true;
+    }
+  });
 }
 
 function activateTimedPin(px, py) {
@@ -599,6 +646,10 @@ function update() {
     timedPins.beatRadius -= 2.1;
     if (timedPins.beatRadius < 24) timedPins.beatRadius = 210;
     if (timedPins.missFlash > 0) timedPins.missFlash = Math.max(0, timedPins.missFlash - 0.05);
+  } else if (currentPhase === 12) {
+    level1Finale.beatRadius -= 2.3;
+    if (level1Finale.beatRadius < 24) level1Finale.beatRadius = 215;
+    if (level1Finale.missFlash > 0) level1Finale.missFlash = Math.max(0, level1Finale.missFlash - 0.05);
   }
 }
 
@@ -1278,6 +1329,76 @@ function drawTimedPins() {
   }
 }
 
+function drawLevel1Finale() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer rose-solenoid frame
+  ctx.beginPath();
+  ctx.arc(0, 0, 215, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Golden timing ring
+  ctx.beginPath();
+  ctx.arc(0, 0, level1Finale.timingTarget, 0, Math.PI * 2);
+  ctx.strokeStyle = level1Finale.missFlash > 0 ? '#ff4d6d' : 'rgba(253, 224, 71, 0.8)';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Contracting beat ring
+  ctx.beginPath();
+  ctx.arc(0, 0, level1Finale.beatRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(158, 192, 255, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let lockedCount = 0;
+
+  level1Finale.pins.forEach((pin) => {
+    if (pin.locked) lockedCount++;
+    ctx.save();
+    ctx.rotate(pin.angle);
+
+    const pos = pin.locked ? 175 : 120;
+    ctx.beginPath();
+    ctx.moveTo(95, 0);
+    ctx.lineTo(pos, 0);
+    ctx.strokeStyle = pin.locked ? '#06d6a0' : '#c084fc';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pos, 0, 9, 0, Math.PI * 2);
+    ctx.fillStyle = pin.locked ? '#06d6a0' : '#fde047';
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Central Rose Core
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.fillStyle = lockedCount === 4 ? '#06d6a0' : 'rgba(192, 132, 252, 0.25)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (lockedCount === 4) {
+    objectiveText.textContent = 'LEVEL 1 COMPLETE! The Kaleido-Solenoid Rose Core is in full harmonic resonance.';
+  } else {
+    objectiveText.textContent = `Level 1 Finale: ${lockedCount} / 4 Shard-Pins locked (Pulse on-beat near a pin to mirror-lock its pair)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1344,6 +1465,8 @@ function draw() {
     drawFinalSymmetry();
   } else if (currentPhase === 11) {
     drawTimedPins();
+  } else if (currentPhase === 12) {
+    drawLevel1Finale();
   }
 
   pulses.forEach((p) => {
