@@ -20,6 +20,7 @@ const btnPhase12 = document.getElementById('btnPhase12');
 const btnPhase13 = document.getElementById('btnPhase13');
 const btnPhase14 = document.getElementById('btnPhase14');
 const btnPhase15 = document.getElementById('btnPhase15');
+const btnPhase16 = document.getElementById('btnPhase16');
 
 let width = (canvas.width = window.innerWidth);
 let height = (canvas.height = window.innerHeight);
@@ -198,6 +199,17 @@ const simultaneousTargets = {
   missFlash: 0
 };
 
+// Phase 16: Tide-current mechanics state
+const tideCurrent = {
+  time: 0,
+  forceX: 0,
+  buoys: [
+    { dx: -170, dy: -80, lit: false },
+    { dx: 170, dy: 0, lit: false },
+    { dx: -140, dy: 90, lit: false }
+  ]
+};
+
 function setPhase(phase) {
   currentPhase = phase;
   btnPhase1.classList.toggle('active', phase === 1);
@@ -215,6 +227,7 @@ function setPhase(phase) {
   btnPhase13.classList.toggle('active', phase === 13);
   btnPhase14.classList.toggle('active', phase === 14);
   btnPhase15.classList.toggle('active', phase === 15);
+  btnPhase16.classList.toggle('active', phase === 16);
 
   if (phase === 1) {
     phaseBadge.textContent = 'PHASE 1: INTRODUCTION & CONTROLS';
@@ -258,9 +271,12 @@ function setPhase(phase) {
   } else if (phase === 14) {
     phaseBadge.textContent = 'PHASE 14: DUAL-TARGET PIN-LOCKS';
     objectiveText.textContent = 'Pulse near each pin twice: first to lock the inner notch, then the outer notch';
-  } else {
+  } else if (phase === 15) {
     phaseBadge.textContent = 'PHASE 15: SIMULTANEOUS ACTIVATION';
     objectiveText.textContent = 'Position between both targets and pulse once to activate them simultaneously';
+  } else {
+    phaseBadge.textContent = 'PHASE 16: TIDE-CURRENT MECHANICS';
+    objectiveText.textContent = 'Navigate the oscillating tide current and pulse near all 3 buoys';
   }
 }
 
@@ -359,6 +375,12 @@ btnPhase15.addEventListener('click', () => {
   setPhase(15);
 });
 
+btnPhase16.addEventListener('click', () => {
+  started = true;
+  introOverlay.classList.add('hidden');
+  setPhase(16);
+});
+
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.code === 'Space' && started) {
@@ -430,7 +452,19 @@ function emitPulse() {
     activateDualPin(player.x, player.y);
   } else if (currentPhase === 15) {
     checkSimultaneous(player.x, player.y);
+  } else if (currentPhase === 16) {
+    anchorTideBuoy(player.x, player.y);
   }
+}
+
+function anchorTideBuoy(px, py) {
+  const cx = width / 2;
+  const cy = height / 2;
+  tideCurrent.buoys.forEach((b) => {
+    if (Math.hypot(px - (cx + b.dx), py - (cy + b.dy)) < 120) {
+      b.lit = true;
+    }
+  });
 }
 
 function checkSimultaneous(px, py) {
@@ -760,6 +794,10 @@ function update() {
     if (level1Finale.missFlash > 0) level1Finale.missFlash = Math.max(0, level1Finale.missFlash - 0.05);
   } else if (currentPhase === 15) {
     if (simultaneousTargets.missFlash > 0) simultaneousTargets.missFlash = Math.max(0, simultaneousTargets.missFlash - 0.05);
+  } else if (currentPhase === 16) {
+    tideCurrent.time += 0.02;
+    tideCurrent.forceX = Math.sin(tideCurrent.time) * 0.28;
+    player.vx += tideCurrent.forceX;
   }
 }
 
@@ -1671,6 +1709,49 @@ function drawSimultaneous() {
   }
 }
 
+function drawTideCurrent() {
+  const cx = width / 2;
+  const cy = height / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Flowing tide-current lines
+  const dir = tideCurrent.forceX >= 0 ? 1 : -1;
+  const shift = ((tideCurrent.time * 90) % 80) * dir;
+  ctx.strokeStyle = 'rgba(76, 201, 240, 0.22)';
+  ctx.lineWidth = 2;
+  for (let y = -160; y <= 160; y += 40) {
+    for (let x = -240; x <= 240; x += 80) {
+      ctx.beginPath();
+      ctx.moveTo(x + shift, y);
+      ctx.lineTo(x + shift + 28 * dir, y);
+      ctx.stroke();
+    }
+  }
+
+  let litCount = 0;
+
+  tideCurrent.buoys.forEach((b) => {
+    if (b.lit) litCount++;
+    ctx.beginPath();
+    ctx.arc(b.dx, b.dy, 16, 0, Math.PI * 2);
+    ctx.fillStyle = b.lit ? '#06d6a0' : 'rgba(76, 201, 240, 0.35)';
+    ctx.fill();
+    ctx.strokeStyle = b.lit ? '#ffffff' : '#4cc9f0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.restore();
+
+  if (litCount === tideCurrent.buoys.length) {
+    objectiveText.textContent = 'Tide-Current Mastered! All 3 buoys anchored against the flow.';
+  } else {
+    objectiveText.textContent = `Tide Buoys Anchored: ${litCount} / ${tideCurrent.buoys.length} (Ride or counter the oscillating current)`;
+  }
+}
+
 function drawPlayer() {
   // Aiming light beam
   ctx.save();
@@ -1745,6 +1826,8 @@ function draw() {
     drawDualPins();
   } else if (currentPhase === 15) {
     drawSimultaneous();
+  } else if (currentPhase === 16) {
+    drawTideCurrent();
   }
 
   pulses.forEach((p) => {
